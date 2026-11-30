@@ -33,7 +33,16 @@ function bd(): mysqli
         } catch (mysqli_sql_exception $ex) {
             http_response_code(500);
             error_log('Bench Warriors - error de conexión: ' . $ex->getMessage());
-            exit('No se ha podido conectar con la base de datos. ¿Está MariaDB arrancado?');
+
+            /* Pista según el error, para saber qué falta en cada ordenador */
+            $pistas = [
+                1045 => 'El usuario de MariaDB no existe o la contraseña no coincide: ejecuta database/00_usuario_app.sql (o revisa includes/config.local.php).',
+                1049 => 'La base de datos "' . $config['bd'] . '" no existe: ejecuta database/01_esquema.sql y database/02_datos_prueba.sql.',
+                1044 => 'El usuario no tiene permisos sobre esa base de datos: ejecuta database/00_usuario_app.sql y revisa el nombre de la BD en includes/config.local.php.',
+                2002 => 'No responde MariaDB en ' . $config['host'] . ':' . $config['puerto'] . ': ¿está arrancado? (~/llxamp/scripts/llxamp-start-mysql)',
+            ];
+            exit('No se ha podido conectar con la base de datos. '
+                . ($pistas[$ex->getCode()] ?? 'Error ' . $ex->getCode() . ': ' . $ex->getMessage()));
         }
     }
 
