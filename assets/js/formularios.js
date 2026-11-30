@@ -29,7 +29,7 @@
             contrasena: function (v) { return v ? '' : 'Escribe tu contraseña'; }
         },
         registro: {
-            usuario: function (v) { return v.trim().length >= 3 ? '' : 'El usuario debe tener al menos 3 caracteres'; },
+            usuario: function (v) { return /^[A-Za-z0-9._]{3,30}$/.test(v.trim()) ? '' : 'Entre 3 y 30 caracteres: letras, números, punto o guion bajo'; },
             email: function (v) { return emailValido(v) ? '' : 'Introduce un correo válido'; },
             contrasena: function (v) { return v.length >= 8 ? '' : 'La contraseña debe tener al menos 8 caracteres'; },
             ncontrasena: function (v) {

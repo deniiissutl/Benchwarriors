@@ -1,24 +1,37 @@
 <?php
+require_once __DIR__ . '/../includes/sesion.php';
+require_once __DIR__ . '/../includes/conexion.php';
+
+/* Si ya hay sesión, directo al inicio */
+if (idUsuarioSesion() !== null) {
+    header("Location: main.php");
+    exit;
+}
 
 $usuario = "";
-$contrasena = "";
 $errores = [];
-$exito = "";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $usuario = trim($_POST["usuario"] ?? "");
     $contrasena = $_POST["contrasena"] ?? "";
-    
-    /* VALIDACIONES CON BASES DE DATOS 
-        1. Si el usuario existe.
-        2. Si la contraseña del usuario coincide.
-    */    
+
+    if ($usuario === "" || $contrasena === "") {
+        $errores[] = "Escribe tu usuario y tu contraseña";
+    } else {
+        /* Se puede entrar con el nombre de usuario o con el email */
+        $fila = consultarUna(
+            "SELECT id_usuario, password_hash FROM usuarios WHERE nombre_usuario = ? OR email = ?",
+            [$usuario, $usuario]
+        );
+
+        /* El mismo mensaje en los dos casos, para no revelar qué usuarios existen */
+        if (!$fila || !password_verify($contrasena, $fila["password_hash"])) {
+            $errores[] = "Usuario o contraseña incorrectos";
+        }
+    }
 
     if (empty($errores)) {
-        
-        session_start();
-        $exito = "Usuario logeado correctamente";
-
+        iniciarSesion($fila["id_usuario"]);
         header("Location: main.php");
         exit;
     }
@@ -58,8 +71,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 <div class="input-group">
                     <label for="contrasena">Contraseña:</label>
-                    <input type="password" id="contrasena" name="contrasena" value="<?= htmlspecialchars($contrasena) ?>" required>
+                    <input type="password" id="contrasena" name="contrasena" autocomplete="current-password" required>
                 </div>
+
+                <?php if (!empty($errores)): ?>
+                    <div class="errores-group" role="alert">
+                        <p><?= htmlspecialchars($errores[0]) ?></p>
+                    </div>
+                <?php endif; ?>
 
                 <a href="resetpass.php" class="forgot-password">¿Has olvidado tu contraseña?</a>
 

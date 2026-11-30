@@ -1,23 +1,75 @@
 <?php
-/* DATOS DE EJEMPLO
-   Mientras no haya base de datos, todas las vistas leen de aquí.
-   Cuando esté MySQL, se sustituye cada array por su consulta
-   y las vistas no hace falta tocarlas.
+/* DATOS DE LAS VISTAS
+   Todo sale de la base de datos (ver database/). Cada bloque deja una
+   variable con la misma forma que tenían los datos de ejemplo, así que
+   las vistas no ha hecho falta tocarlas.
 */
+require_once __DIR__ . '/sesion.php';
+require_once __DIR__ . '/conexion.php';
 
-/* ---------- Usuario con sesión iniciada ---------- */
-$usuarioActual = [
-    'usuario'        => 'deniiiss.utl',
-    'descripcion'    => 'Hola, soy Denis y esta es una prueba de descripción :)',
-    'amigos'         => 21,
-    'entrenamientos' => 76,
-    'racha'          => 5,
-    'publicaciones'  => 3,
-];
+/* ---------- Usuario con sesión iniciada ----------
+   Sin sesión no se puede ver ninguna vista: se manda al login. */
+$idUsuario = requerirLogin();
+
+$usuarioActual = consultarUna(
+    'SELECT u.nombre_usuario AS usuario,
+            u.bio            AS descripcion,
+            u.racha_actual   AS racha,
+            (SELECT COUNT(*) FROM amistades a
+              WHERE a.estado = \'aceptada\' AND ? IN (a.id_usuario, a.id_amigo))   AS amigos,
+            (SELECT COUNT(*) FROM entrenamientos e WHERE e.id_usuario = u.id_usuario) AS entrenamientos,
+            (SELECT COUNT(*) FROM recetas r WHERE r.id_autor = u.id_usuario)
+          + (SELECT COUNT(*) FROM rutas  r WHERE r.id_autor = u.id_usuario)        AS publicaciones
+       FROM usuarios u
+      WHERE u.id_usuario = ?',
+    [$idUsuario, $idUsuario]
+);
+
+/* La sesión apunta a un usuario que ya no existe (p. ej. se ha recargado la BD) */
+if (!$usuarioActual) {
+    cerrarSesion();
+    header('Location: login.php');
+    exit;
+}
+
+/* Separa un texto con una línea por elemento ("Nombre | detalle")
+   en [['Nombre', 'detalle'], ...] */
+function partirLineas(?string $texto): array
+{
+    $resultado = [];
+    foreach (preg_split('/\R/', (string) $texto) as $linea) {
+        if (trim($linea) === '') {
+            continue;
+        }
+        $partes = array_map('trim', explode('|', $linea, 2));
+        $resultado[] = [$partes[0], $partes[1] ?? ''];
+    }
+    return $resultado;
+}
+
+/* Iconos de los ejercicios de una rutina, en orden */
+function iconosRutina(int $idRutina): array
+{
+    $filas = consultar(
+        'SELECT e.icono
+           FROM rutina_ejercicios re
+           JOIN ejercicios e ON e.id_ejercicio = re.id_ejercicio
+          WHERE re.id_rutina = ?
+          ORDER BY re.orden',
+        [$idRutina]
+    );
+    return array_column($filas, 'icono');
+}
+
+/* Elige un elemento distinto cada día del año */
+function delDia(array $lista)
+{
+    return $lista ? $lista[(int) date('z') % count($lista)] : null;
+}
 
 /* ---------- Inicio ---------- */
 /* Consejos de Benchie: cada día sale uno distinto
-   y con JS se puede pedir otro. */
+   y con JS se puede pedir otro. (No están en la BD.) */
 $consejos = [
     '¡No te olvides de beber agua todos los días!',
     'Duerme entre 7 y 9 horas: el músculo crece mientras descansas.',
@@ -27,119 +79,93 @@ $consejos = [
     'Estira al terminar, aunque sean solo cinco minutos.',
     'Apunta tus pesos: lo que se mide, se mejora.',
 ];
-$consejoDiario = $consejos[(int) date('z') % count($consejos)];
+$consejoDiario = delDia($consejos);
 
-$ultimasComidas = [
-    'Salmón ahumado con fuet',
-    'Tostada de aguacate',
-];
+$ultimasComidas = array_column(consultar(
+    'SELECT nombre FROM comidas WHERE id_usuario = ? ORDER BY fecha DESC LIMIT 2',
+    [$idUsuario]
+), 'nombre');
 
-/* Iconos posibles: mancuerna, pesa_rusa, banco, cardio, tiempo */
-$ejerciciosBase = ['mancuerna', 'pesa_rusa', 'banco', 'cardio', 'tiempo'];
-
-$ultimosEntrenamientos = [
-    ['dia' => 1, 'ejercicios' => $ejerciciosBase],
-    ['dia' => 2, 'ejercicios' => $ejerciciosBase],
-];
+$ultimosEntrenamientos = [];
+foreach (consultar(
+    'SELECT r.id_rutina, r.orden
+       FROM entrenamientos e
+       JOIN rutinas r ON r.id_rutina = e.id_rutina
+      WHERE e.id_usuario = ?
+      ORDER BY e.fecha DESC
+      LIMIT 2',
+    [$idUsuario]
+) as $fila) {
+    $ultimosEntrenamientos[] = ['dia' => $fila['orden'], 'ejercicios' => iconosRutina($fila['id_rutina'])];
+}
 
 /* ---------- Recetas ----------
-   Cada receta tiene un id (se usa en receta.php?id=...).
-   'diaria' => true es la recomendación del día; las demás son de usuario.
-*/
-$recetas = [
-    'pollo-arroz-verduras' => [
-        'diaria'      => true,
-        'titulo'      => 'Pollo a la parrilla con arroz integral y verduras',
-        'descripcion' => 'Disfruta de una jugosa pechuga de pollo a la parrilla sazonada con finas hierbas, acompañada de una ración de arroz integral y un vibrante salteado de brócoli, pimientos, judías verdes y tomates cherry.',
-        'imagen'      => '../assets/img/recetas/receta_diaria.png',
-        'tiempo'      => '30 min',
-        'raciones'    => 2,
-        'dificultad'  => 'Fácil',
-        'ingredientes' => [
-            ['Pechuga de pollo', '300 g'],
-            ['Arroz integral (en seco)', '120 g'],
-            ['Brócoli', '150 g'],
-            ['Pimiento rojo', '½ unidad'],
-            ['Judías verdes', '100 g'],
-            ['Tomates cherry', '100 g'],
-            ['Aceite de oliva', '1 cda.'],
-            ['Limón', '½ unidad'],
-            ['Hierbas, sal y pimienta', 'Al gusto'],
-        ],
-        'nota_ingredientes' => 'Fresco, sencillo y equilibrado.',
-        'intro_preparacion' => 'La base de un plato completo, paso a paso.',
-        'pasos' => [
-            ['Cuece el arroz integral', 'Enjuaga el arroz y cuécelo en agua con una pizca de sal durante 25–30 minutos, o según el envase. Escurre y reserva.'],
-            ['Prepara las verduras', 'Lava y corta el brócoli, el pimiento y las judías. Saltéalos con la mitad del aceite durante 8–10 minutos. Añade los cherry al final.'],
-            ['Cocina el pollo', 'Sazona con hierbas, sal, pimienta y unas gotas de limón. Cocina a la parrilla con el resto del aceite, 6–7 minutos por lado, hasta que esté bien hecho.'],
-            ['Monta el plato y sirve', 'Reparte el arroz como base, añade las verduras y coloca la pechuga cortada encima. Termina con limón y sirve caliente.'],
-        ],
-    ],
-    'poke-atun-aguacate' => [
-        'usuario'     => 'marcosllorente14',
-        'titulo'      => 'Poke bowl de atún, aguacate y edamame',
-        'descripcion' => 'Un bol fresco y cargado de proteína: dados de atún marinado con soja y sésamo sobre arroz, con aguacate, edamame, zanahoria, cebolla morada y un toque de lima.',
-        'imagen'      => '../assets/img/recetas/receta_usuario.png',
-        'tiempo'      => '25 min',
-        'raciones'    => 2,
-        'dificultad'  => 'Fácil',
-        'ingredientes' => [
-            ['Atún fresco (apto para crudo)', '250 g'],
-            ['Arroz para sushi (en seco)', '150 g'],
-            ['Aguacate', '1 unidad'],
-            ['Edamame pelado', '100 g'],
-            ['Zanahoria', '1 unidad'],
-            ['Cebolla morada', '¼ unidad'],
-            ['Salsa de soja', '2 cdas.'],
-            ['Sésamo', '1 cdta.'],
-            ['Lima', '½ unidad'],
-        ],
-        'nota_ingredientes' => 'Usa atún previamente congelado si lo vas a comer crudo.',
-        'intro_preparacion' => 'Listo en menos de media hora y sin apenas fuego.',
-        'pasos' => [
-            ['Cuece el arroz', 'Lava el arroz hasta que el agua salga clara y cuécelo según el envase. Déjalo templar.'],
-            ['Marina el atún', 'Corta el atún en dados y mézclalo con la soja y el sésamo. Déjalo en la nevera mientras preparas el resto.'],
-            ['Corta los acompañamientos', 'Corta el aguacate en dados, la zanahoria en tiras finas y la cebolla en juliana. Calienta el edamame un par de minutos.'],
-            ['Monta el bol', 'Pon el arroz como base y reparte encima el atún y las verduras por secciones. Termina con unas gotas de lima.'],
-        ],
-    ],
-];
+   La clave del array es el id_receta (receta.php?id=...).
+   Las recetas oficiales (id_autor NULL) van rotando como recomendación
+   diaria ('diaria' => true); las demás son las de los usuarios. */
+$recetas = [];
+$filasRecetas = consultar(
+    'SELECT r.*, u.nombre_usuario
+       FROM recetas r
+       LEFT JOIN usuarios u ON u.id_usuario = r.id_autor
+      ORDER BY r.id_receta DESC'
+);
+$oficiales = array_values(array_filter($filasRecetas, fn($r) => $r['id_autor'] === null));
+$idDiaria = delDia($oficiales)['id_receta'] ?? null;
+
+foreach ($filasRecetas as $r) {
+    $esDiaria = $r['id_receta'] === $idDiaria;
+    if ($r['id_autor'] === null && !$esDiaria) {
+        continue; // las oficiales que no tocan hoy no se muestran
+    }
+    $recetas[$r['id_receta']] = [
+        'diaria'       => $esDiaria,
+        'usuario'      => $r['nombre_usuario'],
+        'titulo'       => $r['titulo'],
+        'descripcion'  => $r['descripcion'],
+        'imagen'       => $r['imagen'] ?: '../assets/img/recetas/receta_usuario.png',
+        'tiempo'       => $r['tiempo_min'] ? $r['tiempo_min'] . ' min' : '—',
+        'raciones'     => $r['raciones'],
+        'dificultad'   => $r['dificultad'],
+        'ingredientes' => partirLineas($r['ingredientes']),
+        'pasos'        => partirLineas($r['pasos']),
+    ];
+}
 
 /* ---------- Rutas de running ---------- */
-$rutaDiaria = [
-    'descripcion' => 'Ruta llana de 10 km entre Utiel y Requena por caminos rurales. Un trayecto tranquilo rodeado de viñedos, perfecto para desconectar al aire libre.',
-    'imagen'      => '../assets/img/rutas/ruta_mapa.png',
-    'maps'        => 'https://www.google.com/maps/dir/?api=1&origin=Utiel&destination=Requena&travelmode=walking',
-];
-
-$rutasUsuario = [
-    [
-        'descripcion' => 'Ruta 10/10 para salir a correr el fin de semana. La primera mitad tiene un poco de pendiente, pero luego es todo llano por pista de tierra; súper recomendada si buscas un entrenamiento tranquilo y sin cruzar apenas carreteras.',
-        'imagen'      => '../assets/img/rutas/ruta_mapa.png',
-        'maps'        => 'https://www.google.com/maps/search/?api=1&query=Requena',
-        'usuario'     => 'marc_pubill',
-    ],
-];
+$filasRutas = consultar(
+    'SELECT r.descripcion, r.imagen, r.url_maps AS maps, r.id_autor, u.nombre_usuario AS usuario
+       FROM rutas r
+       LEFT JOIN usuarios u ON u.id_usuario = r.id_autor
+      ORDER BY r.fecha_publicacion DESC'
+);
+$rutaDiaria = delDia(array_values(array_filter($filasRutas, fn($r) => $r['id_autor'] === null)))
+    ?? ['descripcion' => 'Todavía no hay rutas recomendadas.', 'imagen' => '../assets/img/rutas/ruta_mapa.png', 'maps' => '#'];
+$rutasUsuario = array_values(array_filter($filasRutas, fn($r) => $r['id_autor'] !== null));
 
 /* ---------- Rutinas ---------- */
-$rutinas = [
-    ['dia' => 1, 'ejercicios' => $ejerciciosBase],
-    ['dia' => 2, 'ejercicios' => $ejerciciosBase],
-    ['dia' => 3, 'ejercicios' => $ejerciciosBase],
-    ['dia' => 4, 'ejercicios' => $ejerciciosBase],
-];
+$rutinas = [];
+foreach (consultar('SELECT id_rutina, orden FROM rutinas WHERE id_usuario = ? ORDER BY orden', [$idUsuario]) as $fila) {
+    $rutinas[] = ['dia' => $fila['orden'], 'ejercicios' => iconosRutina($fila['id_rutina'])];
+}
 
-/* Ranking: 'tu' => true marca la fila del usuario actual */
-$rankingAmigos = [
-    ['usuario' => '@marcosllorente14'],
-    ['usuario' => '@marc_pubill'],
-    ['usuario' => '@koke6'],
-    ['usuario' => 'tú', 'tu' => true],
-];
+/* Ranking por puntos: 'tu' => true marca la fila del usuario actual */
+function filasRanking(array $filas, int $idUsuario): array
+{
+    return array_map(fn($f) => (int) $f['id_usuario'] === $idUsuario
+        ? ['usuario' => 'tú', 'tu' => true]
+        : ['usuario' => '@' . $f['nombre_usuario']], $filas);
+}
 
-$rankingGeneral = [
-    ['usuario' => '@marcosllorente14'],
-    ['usuario' => '@marc_pubill'],
-    ['usuario' => '@koke6'],
-    ['usuario' => 'tú', 'tu' => true],
-];
+$rankingAmigos = filasRanking(consultar(
+    'SELECT id_usuario, nombre_usuario FROM usuarios
+      WHERE id_usuario = ?
+         OR id_usuario IN (SELECT id_amigo   FROM amistades WHERE estado = \'aceptada\' AND id_usuario = ?)
+         OR id_usuario IN (SELECT id_usuario FROM amistades WHERE estado = \'aceptada\' AND id_amigo   = ?)
+      ORDER BY puntos DESC',
+    [$idUsuario, $idUsuario, $idUsuario]
+), $idUsuario);
+
+$rankingGeneral = filasRanking(consultar(
+    'SELECT id_usuario, nombre_usuario FROM usuarios WHERE rol = \'user\' ORDER BY puntos DESC LIMIT 10'
+), $idUsuario);

@@ -32,6 +32,8 @@ require __DIR__ . '/../includes/head.php';
             </div>
 
             <p class="perfil-descripcion"><?= e($usuarioActual['descripcion']) ?></p>
+
+            <a href="logout.php" class="cerrar-sesion">Cerrar sesión</a>
         </section>
 
         <h2 class="visualmente-oculto">Publicaciones</h2>
