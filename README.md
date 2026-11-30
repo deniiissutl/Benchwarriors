@@ -13,14 +13,47 @@ php -S localhost:8000
 
 y abre <http://localhost:8000> (redirige al login). También funciona dentro de `htdocs` de XAMPP.
 
+## Base de datos
+
+MariaDB/MySQL. Los scripts están en `database/` y se ejecutan en orden:
+
+| Script | Qué hace |
+|---|---|
+| `00_usuario_app.sql` | Crea el usuario `benchwarriors` / `benchwarriors` que usa la app (una sola vez, como root). |
+| `01_esquema.sql` | **Borra** y vuelve a crear la BD `benchwarriors` con todas las tablas. |
+| `02_datos_prueba.sql` | Mete usuarios, recetas, rutas, rutinas, entrenamientos… para probar. |
+
+Con LLXAMP (MariaDB en el puerto 13306):
+
+```bash
+cd database
+for f in 00_usuario_app.sql 01_esquema.sql 02_datos_prueba.sql; do ~/llxamp/scripts/llxamp-mysql < $f; done
+```
+
+O desde phpMyAdmin → Importar, uno detrás de otro. Para dejar los datos como al principio
+basta con volver a ejecutar `01` y `02`.
+
+- Todos los usuarios de prueba tienen la contraseña **`bench1234`**.
+- Se puede entrar con el nombre de usuario o con el email (p. ej. `deniiiss.utl` / `bench1234`).
+  Sin sesión, todas las vistas mandan al login; `vistas/logout.php` (enlace en el perfil) la cierra.
+- Si tu MySQL tiene otro puerto/usuario (XAMPP: 3306, `root` sin contraseña), crea
+  `includes/config.local.php` con lo que cambie (no se sube a git):
+
+  ```php
+  <?php
+  return ['puerto' => 3306, 'usuario' => 'root', 'contrasena' => ''];
+  ```
+
 ## Estructura
 
 ```
 Benchwarriors/
 ├── index.php              → redirige a vistas/login.php
+├── database/              → scripts SQL (usuario, esquema y datos de prueba)
 ├── vistas/                → una página por pantalla
-│   ├── login.php
-│   ├── register.php
+│   ├── login.php          → entra con usuario o email
+│   ├── register.php       → crea la cuenta en `usuarios` y entra
+│   ├── logout.php         → cierra la sesión
 │   ├── resetpass.php
 │   ├── main.php           → inicio (consejo de Benchie, últimas comidas y entrenamientos)
 │   ├── recetas.php
@@ -33,7 +66,10 @@ Benchwarriors/
 │   ├── footer.php         → barra de navegación inferior (marca el icono activo)
 │   ├── boton-inicio.php   → icono de la casa arriba a la derecha
 │   ├── funciones.php      → e() para escapar HTML, iconos de ejercicios
-│   └── datos.php          → datos de ejemplo hasta tener la base de datos
+│   ├── config.php         → datos de conexión (y config.local.php opcional)
+│   ├── sesion.php         → session_start, requerirLogin(), iniciarSesion(), cerrarSesion()
+│   ├── conexion.php       → bd(), consultar(), consultarUna(), ejecutar() con mysqli
+│   └── datos.php          → consultas que rellenan las variables de las vistas
 └── assets/
     ├── css/
     │   ├── base.css       → fuente, colores del Figma y reseteo (todas las páginas)
@@ -96,5 +132,5 @@ y, si el JS falla, la página se ve igualmente.
 
 ## Pendiente
 
-- Conectar `includes/datos.php` y los formularios de login/registro con MySQL.
+- Conectar el formulario de cambiar contraseña (`resetpass.php`) con la BD.
 - Pasar lo guardado en `localStorage` (rutinas, entrenamientos, perfil) a la base de datos.

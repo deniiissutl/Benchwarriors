@@ -63,6 +63,19 @@
     line-height: 1.5;
 }
 
+.cerrar-sesion {
+    display: inline-block;
+    margin-top: 0.5rem;
+    font-size: 1rem;
+    color: var(--color-texto-suave);
+    text-decoration: underline;
+}
+
+.cerrar-sesion:hover,
+.cerrar-sesion:focus-visible {
+    color: var(--color-morado);
+}
+
 /* ---------- Publicaciones (cuadrados) ---------- */
 .perfil-publicaciones {
     display: grid;
