@@ -2,19 +2,28 @@
 require_once __DIR__ . '/../includes/datos.php';
 
 $titulo = 'Recetas';
-$estilos = [];
+$estilos = ['nueva-receta'];
 $paginaActiva = 'recetas';
 
-/* Separamos la recomendación diaria de las recetas de usuario */
+/* Separamos la recomendación diaria, las recetas de usuario (aprobadas)
+   y los envíos propios que aún no están publicados */
 $recetaDiaria = null;
 $recetasUsuario = [];
+$misEnvios = [];
 foreach ($recetas as $id => $receta) {
-    if (!empty($receta['diaria'])) {
-        $recetaDiaria = $receta + ['id' => $id];
+    $receta += ['id' => $id];
+    if ($receta['estado'] !== 'aprobada') {
+        $misEnvios[] = $receta;
+    } elseif (!empty($receta['diaria'])) {
+        $recetaDiaria = $receta;
     } else {
-        $recetasUsuario[] = $receta + ['id' => $id];
+        $recetasUsuario[] = $receta;
     }
 }
+
+$esAdmin = $usuarioActual['rol'] === 'admin';
+$pendientesRevision = $esAdmin ? consultarValor('SELECT COUNT(*) FROM recetas WHERE estado = \'pendiente\'') : 0;
+$aviso = tomarAviso();
 
 require __DIR__ . '/../includes/head.php';
 ?>
@@ -23,6 +32,35 @@ require __DIR__ . '/../includes/head.php';
         <?php require __DIR__ . '/../includes/boton-inicio.php'; ?>
 
         <h1 class="titulo-pagina">Recetas fit:</h1>
+
+<?php if ($aviso): ?>
+        <p class="aviso aviso-<?= e($aviso['tipo']) ?>" role="status"><?= e($aviso['texto']) ?></p>
+<?php endif; ?>
+
+        <div class="recetas-acciones">
+            <a href="nueva-receta.php" class="boton-morado">+ SUBIR RECETA</a>
+<?php if ($esAdmin): ?>
+            <a href="revision.php" class="boton-blanco">REVISAR RECETAS<?= $pendientesRevision ? " ($pendientesRevision)" : '' ?></a>
+<?php endif; ?>
+        </div>
+
+<?php if ($misEnvios): ?>
+        <!-- ENVÍOS PROPIOS PENDIENTES O RECHAZADOS -->
+        <section class="seccion mis-envios">
+            <h2 class="titulo-seccion">Tus envíos</h2>
+            <ul>
+<?php foreach ($misEnvios as $receta): ?>
+                <li>
+                    <span class="estado estado-<?= e($receta['estado']) ?>"><?= $receta['estado'] === 'pendiente' ? 'En revisión' : 'Rechazada' ?></span>
+                    <a href="receta.php?id=<?= urlencode($receta['id']) ?>"><?= e($receta['titulo']) ?></a>
+<?php if ($receta['estado'] === 'rechazada' && $receta['motivo_rechazo']): ?>
+                    <span class="motivo">Motivo: <?= e($receta['motivo_rechazo']) ?></span>
+<?php endif; ?>
+                </li>
+<?php endforeach; ?>
+            </ul>
+        </section>
+<?php endif; ?>
 
 <?php if ($recetaDiaria): ?>
         <!-- RECOMENDACIÓN DIARIA -->
@@ -43,9 +81,13 @@ require __DIR__ . '/../includes/head.php';
         </section>
 <?php endif; ?>
 
-        <!-- RECETAS DE USUARIO -->
+        <!-- RECETAS DE USUARIO (las últimas aprobadas primero) -->
         <section class="seccion">
             <h2 class="titulo-seccion">Recetas de usuario:</h2>
+
+<?php if (!$recetasUsuario): ?>
+            <p class="form-ayuda">Todavía no hay recetas de usuarios. ¡Sube la primera!</p>
+<?php endif; ?>
 
 <?php foreach ($recetasUsuario as $receta): ?>
             <article class="publicacion">

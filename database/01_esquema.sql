@@ -5,6 +5,8 @@
 --  Cambios respecto al export de QuickDBD:
 --    · CREATE DATABASE + InnoDB + utf8mb4 (tildes, ñ y emojis).
 --    · recetas: + tiempo_min, raciones, dificultad, pasos  (los usa receta.php)
+--    · recetas: + estado, motivo_rechazo, id_revisor, fecha_publicacion, fecha_revision
+--      (revisión de las recetas que suben los usuarios)
 --    · ejercicios: + icono  (qué icono pinta la vista de rutinas)
 --    · ON DELETE CASCADE / SET NULL en las claves ajenas.
 --    · amistades: no se puede repetir la misma pareja.
@@ -120,7 +122,14 @@ CREATE TABLE recetas (
     carbohidratos_g  INT          NOT NULL,
     grasas_g         INT          NOT NULL,
     imagen           VARCHAR(255) NULL,
-    PRIMARY KEY (id_receta)
+    -- Revisión: las recetas de usuario no salen en el feed hasta que un admin las aprueba
+    estado             VARCHAR(10)  NOT NULL DEFAULT 'pendiente',  -- pendiente | aprobada | rechazada
+    motivo_rechazo     VARCHAR(255) NULL,
+    id_revisor         INT          NULL,
+    fecha_publicacion  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- cuando se envió
+    fecha_revision     DATETIME     NULL,
+    PRIMARY KEY (id_receta),
+    INDEX idx_recetas_estado (estado, fecha_revision)
 ) ENGINE=InnoDB;
 
 CREATE TABLE comidas (
@@ -172,6 +181,8 @@ ALTER TABLE series ADD CONSTRAINT fk_series_id_ejercicio FOREIGN KEY (id_ejercic
 
 ALTER TABLE recetas ADD CONSTRAINT fk_recetas_id_autor FOREIGN KEY (id_autor)
     REFERENCES usuarios (id_usuario) ON DELETE CASCADE;
+ALTER TABLE recetas ADD CONSTRAINT fk_recetas_id_revisor FOREIGN KEY (id_revisor)
+    REFERENCES usuarios (id_usuario) ON DELETE SET NULL;
 
 ALTER TABLE comidas ADD CONSTRAINT fk_comidas_id_usuario FOREIGN KEY (id_usuario)
     REFERENCES usuarios (id_usuario) ON DELETE CASCADE;

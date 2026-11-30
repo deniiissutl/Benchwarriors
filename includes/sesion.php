@@ -4,6 +4,8 @@
    - requerirLogin()    → si no hay sesión, manda al login
    - iniciarSesion($id) → guarda al usuario en la sesión (tras login o registro)
    - cerrarSesion()     → borra la sesión
+   - campoCsrf() / csrfValido() → protege los formularios que cambian datos
+   - avisar($texto) / tomarAviso() → mensaje para mostrar tras una redirección
 */
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -43,4 +45,39 @@ function cerrarSesion(): void
         setcookie(session_name(), '', time() - 3600, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
     }
     session_destroy();
+}
+
+/* ---------- CSRF ----------
+   Cada sesión tiene un token secreto. Los formularios lo envían en un campo
+   oculto y el servidor lo compara: así otra web no puede mandar el formulario
+   en nombre del usuario. */
+function tokenCsrf(): string
+{
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function campoCsrf(): string
+{
+    return '<input type="hidden" name="csrf" value="' . tokenCsrf() . '">';
+}
+
+function csrfValido(): bool
+{
+    return is_string($_POST['csrf'] ?? null) && hash_equals(tokenCsrf(), $_POST['csrf']);
+}
+
+/* ---------- Avisos de un solo uso ---------- */
+function avisar(string $texto, string $tipo = 'ok'): void
+{
+    $_SESSION['aviso'] = ['texto' => $texto, 'tipo' => $tipo];
+}
+
+function tomarAviso(): ?array
+{
+    $aviso = $_SESSION['aviso'] ?? null;
+    unset($_SESSION['aviso']);
+    return $aviso;
 }

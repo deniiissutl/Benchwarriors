@@ -15,10 +15,11 @@ $usuarioActual = consultarUna(
     'SELECT u.nombre_usuario AS usuario,
             u.bio            AS descripcion,
             u.racha_actual   AS racha,
+            u.rol,
             (SELECT COUNT(*) FROM amistades a
               WHERE a.estado = \'aceptada\' AND ? IN (a.id_usuario, a.id_amigo))   AS amigos,
             (SELECT COUNT(*) FROM entrenamientos e WHERE e.id_usuario = u.id_usuario) AS entrenamientos,
-            (SELECT COUNT(*) FROM recetas r WHERE r.id_autor = u.id_usuario)
+            (SELECT COUNT(*) FROM recetas r WHERE r.id_autor = u.id_usuario AND r.estado = \'aprobada\')
           + (SELECT COUNT(*) FROM rutas  r WHERE r.id_autor = u.id_usuario)        AS publicaciones
        FROM usuarios u
       WHERE u.id_usuario = ?',
@@ -102,15 +103,21 @@ foreach (consultar(
 /* ---------- Recetas ----------
    La clave del array es el id_receta (receta.php?id=...).
    Las recetas oficiales (id_autor NULL) van rotando como recomendación
-   diaria ('diaria' => true); las demás son las de los usuarios. */
+   diaria ('diaria' => true); las demás son las de los usuarios.
+   Solo salen las aprobadas, más las del propio usuario que estén en
+   revisión o rechazadas ('estado'), para que pueda ver cómo van.
+   Las últimas aprobadas salen las primeras. */
 $recetas = [];
 $filasRecetas = consultar(
     'SELECT r.*, u.nombre_usuario
        FROM recetas r
        LEFT JOIN usuarios u ON u.id_usuario = r.id_autor
-      ORDER BY r.id_receta DESC'
+      WHERE r.estado = \'aprobada\' OR r.id_autor = ?
+      ORDER BY COALESCE(r.fecha_revision, r.fecha_publicacion) DESC, r.id_receta DESC',
+    [$idUsuario]
 );
-$oficiales = array_values(array_filter($filasRecetas, fn($r) => $r['id_autor'] === null));
+$oficiales = array_filter($filasRecetas, fn($r) => $r['id_autor'] === null);
+usort($oficiales, fn($a, $b) => $a['id_receta'] <=> $b['id_receta']);
 $idDiaria = delDia($oficiales)['id_receta'] ?? null;
 
 foreach ($filasRecetas as $r) {
@@ -119,7 +126,9 @@ foreach ($filasRecetas as $r) {
         continue; // las oficiales que no tocan hoy no se muestran
     }
     $recetas[$r['id_receta']] = [
-        'diaria'       => $esDiaria,
+        'estado'         => $r['estado'],
+        'motivo_rechazo' => $r['motivo_rechazo'],
+        'diaria'         => $esDiaria,
         'usuario'      => $r['nombre_usuario'],
         'titulo'       => $r['titulo'],
         'descripcion'  => $r['descripcion'],

@@ -6,7 +6,7 @@ $id = $_GET['id'] ?? '';
 $receta = $recetas[$id] ?? null;
 
 $titulo = $receta ? $receta['titulo'] : 'Receta no encontrada';
-$estilos = ['receta'];
+$estilos = ['receta', 'nueva-receta'];   // nueva-receta.css: avisos de estado
 $scripts = ['receta'];
 $paginaActiva = 'recetas';
 
@@ -31,6 +31,11 @@ require __DIR__ . '/../includes/head.php';
             <a href="recetas.php" class="boton-oscuro">Ver recetas</a>
         </section>
 <?php else: ?>
+<?php if ($receta['estado'] === 'pendiente'): ?>
+        <p class="aviso aviso-pendiente" role="status">Esta receta está en revisión: solo la ves tú hasta que la apruebe un moderador.</p>
+<?php elseif ($receta['estado'] === 'rechazada'): ?>
+        <p class="aviso aviso-error" role="status">Esta receta fue rechazada<?= $receta['motivo_rechazo'] ? ': ' . e($receta['motivo_rechazo']) : '' ?>. Solo la ves tú.</p>
+<?php endif; ?>
         <!-- CABECERA: foto, título, descripción y datos rápidos -->
         <section class="receta-cabecera">
             <img src="<?= e($receta['imagen']) ?>" alt="<?= e($receta['titulo']) ?>" class="receta-foto" width="374" height="204">

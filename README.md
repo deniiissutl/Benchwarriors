@@ -34,6 +34,7 @@ O desde phpMyAdmin → Importar, uno detrás de otro. Para dejar los datos como 
 basta con volver a ejecutar `01` y `02`.
 
 - Todos los usuarios de prueba tienen la contraseña **`bench1234`**.
+- `admin` / `bench1234` es administrador: puede revisar las recetas pendientes.
 - Se puede entrar con el nombre de usuario o con el email (p. ej. `deniiiss.utl` / `bench1234`).
   Sin sesión, todas las vistas mandan al login; `vistas/logout.php` (enlace en el perfil) la cierra.
 - Si tu MySQL tiene otro puerto/usuario (XAMPP: 3306, `root` sin contraseña), crea
@@ -43,6 +44,23 @@ basta con volver a ejecutar `01` y `02`.
   <?php
   return ['puerto' => 3306, 'usuario' => 'root', 'contrasena' => ''];
   ```
+
+## Recetas de usuario y revisión
+
+Cualquier usuario puede subir recetas desde **Recetas → + Subir receta**. Antes de salir en el feed pasan dos filtros:
+
+1. **Revisión automática** (`includes/recetas.php`): si falla, la receta ni se guarda y se explica qué corregir.
+   - Longitudes mínimas/máximas, 2–30 ingredientes con cantidad, 1–20 pasos.
+   - Las kcal tienen que cuadrar con los macros (proteínas×4 + carbohidratos×4 + grasas×9, margen del 20 %).
+   - Sin enlaces, sin todo en mayúsculas, sin "aaaaa" y sin palabras de la lista `RECETA_PALABRAS_PROHIBIDAS`.
+   - Imagen opcional: JPG/PNG/WEBP real, máx. 2 MB y mín. 400×250. Se vuelve a guardar como JPEG con GD
+     (sin metadatos) y con nombre aleatorio en `uploads/recetas/` (no se sube a git).
+   - Máximo 3 recetas en revisión a la vez por usuario y sin títulos repetidos.
+2. **Revisión de un admin** (`vistas/revision.php`): la receta entra como `pendiente`. Al aprobarla sale la
+   primera del feed y el autor gana 50 puntos de ranking; al rechazarla hay que escribir el motivo, que el autor
+   ve en "Tus envíos". Las recetas que sube un admin se publican directamente.
+
+> Si ya tenías la BD creada, vuelve a ejecutar `01_esquema.sql` y `02_datos_prueba.sql` (la tabla `recetas` tiene columnas nuevas).
 
 ## Estructura
 
@@ -58,6 +76,8 @@ Benchwarriors/
 │   ├── main.php           → inicio (consejo de Benchie, últimas comidas y entrenamientos)
 │   ├── recetas.php
 │   ├── receta.php         → detalle de una receta (receta.php?id=...), al pulsar "Ver más"
+│   ├── nueva-receta.php   → formulario para subir una receta (queda en revisión)
+│   ├── revision.php       → solo admins: aprobar o rechazar las recetas pendientes
 │   ├── rutas.php
 │   ├── rutinas.php        → rutinas por día + ranking
 │   └── perfil.php
@@ -67,7 +87,8 @@ Benchwarriors/
 │   ├── boton-inicio.php   → icono de la casa arriba a la derecha
 │   ├── funciones.php      → e() para escapar HTML, iconos de ejercicios
 │   ├── config.php         → datos de conexión (y config.local.php opcional)
-│   ├── sesion.php         → session_start, requerirLogin(), iniciarSesion(), cerrarSesion()
+│   ├── sesion.php         → sesión, login obligatorio, token CSRF y avisos tras redirigir
+│   ├── recetas.php        → revisión automática de recetas e imagen subida
 │   ├── conexion.php       → bd(), consultar(), consultarUna(), ejecutar() con mysqli
 │   └── datos.php          → consultas que rellenan las variables de las vistas
 └── assets/

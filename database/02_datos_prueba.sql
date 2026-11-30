@@ -3,6 +3,7 @@
 --  Ejecutar DESPUÉS de 01_esquema.sql (que deja las tablas vacías).
 --
 --  Todos los usuarios tienen la contraseña:  bench1234
+--  'admin' es administrador (revisa las recetas que suben los usuarios).
 --  El usuario con id 1 (deniiiss.utl) es el que se usa por defecto
 --  mientras el login no esté conectado.
 --
@@ -126,6 +127,29 @@ INSERT INTO recetas (id_receta, id_autor, titulo, descripcion, ingredientes, pas
  'Lomo de salmón | 2 unidades\nEspárragos verdes | 1 manojo\nLimón | 1 unidad\nAjo | 2 dientes\nAceite de oliva | 1 cda.',
  'Precalienta el horno | A 200 ºC con calor arriba y abajo.\nPrepara la bandeja | Coloca el salmón y los espárragos, añade el ajo picado, el aceite y rodajas de limón.\nHornea | 15 minutos y listo.',
  'definicion', 25, 2, 'Media', 450, 38, 8, 28, '../assets/img/recetas/receta_usuario.png');
+
+-- Las anteriores ya están aprobadas (las de usuario, por el admin: id 7)
+UPDATE recetas SET
+    estado            = 'aprobada',
+    fecha_publicacion = NOW() - INTERVAL (10 - id_receta) DAY,
+    fecha_revision    = NOW() - INTERVAL (10 - id_receta) DAY + INTERVAL 3 HOUR,
+    id_revisor        = IF(id_autor IS NULL, NULL, 7);
+
+-- Para probar la revisión: una pendiente (Koke) y una rechazada (Sara)
+INSERT INTO recetas (id_receta, id_autor, titulo, descripcion, ingredientes, pasos, objetivo, tiempo_min, raciones, dificultad, kcal, proteinas_g, carbohidratos_g, grasas_g, imagen, estado, motivo_rechazo, id_revisor, fecha_publicacion, fecha_revision) VALUES
+(7, 4, 'Tortilla de claras con espinacas',
+ 'Cena rápida y muy ligera: tortilla de claras con espinacas salteadas y un poco de queso fresco batido por encima.',
+ 'Claras de huevo | 250 ml\nEspinacas frescas | 100 g\nQueso fresco batido | 60 g\nAjo | 1 diente\nAceite de oliva | 1 cdta.',
+ 'Saltea las espinacas | En una sartén con el aceite y el ajo picado, un par de minutos hasta que reduzcan.\nCuaja la tortilla | Añade las claras batidas con sal y cocina a fuego medio-bajo hasta que cuajen.\nSirve | Dóblala por la mitad y pon el queso batido por encima.',
+ 'definicion', 10, 1, 'Fácil', 240, 35, 6, 8, NULL,
+ 'pendiente', NULL, NULL, NOW() - INTERVAL 5 HOUR, NULL),
+
+(8, 6, 'Bocadillo de nocilla',
+ 'El mejor bocadillo para después de correr, no hace falta explicar mucho más la verdad.',
+ 'Pan de barra | 1 unidad\nNocilla | 3 cdas.',
+ 'Unta | Abre el pan y unta la nocilla generosamente.',
+ 'volumen', 2, 1, 'Fácil', 650, 12, 95, 25, NULL,
+ 'rechazada', 'No es una receta fit: casi todo azúcar y sin aporte de proteína.', 7, NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 1 DAY);
 
 -- ---------- Comidas registradas ----------
 INSERT INTO comidas (id_usuario, id_receta, nombre, kcal, fecha) VALUES
