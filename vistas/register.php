@@ -72,12 +72,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <title>Bench Warriors - Register</title>
     <link rel="icon" href="../assets/img/benchie/benchie_saluda.jpeg">
     <script>document.documentElement.classList.add('js');</script>
-    <link rel="stylesheet" href="../assets/css/base.css">
-    <link rel="stylesheet" href="../assets/css/login.css">
-    <link rel="stylesheet" href="../assets/css/componentes.css">
-    <link rel="stylesheet" href="../assets/css/animaciones.css">
-    <script src="../assets/js/app.js" defer></script>
-    <script src="../assets/js/formularios.js" defer></script>
+    <link rel="stylesheet" href="../assets/css/base.css?v=<?= filemtime(__DIR__ . '/../assets/css/base.css') ?>">
+    <link rel="stylesheet" href="../assets/css/login.css?v=<?= filemtime(__DIR__ . '/../assets/css/login.css') ?>">
+    <link rel="stylesheet" href="../assets/css/componentes.css?v=<?= filemtime(__DIR__ . '/../assets/css/componentes.css') ?>">
+    <link rel="stylesheet" href="../assets/css/animaciones.css?v=<?= filemtime(__DIR__ . '/../assets/css/animaciones.css') ?>">
+    <script src="../assets/js/app.js?v=<?= filemtime(__DIR__ . '/../assets/js/app.js') ?>" defer></script>
+    <script src="../assets/js/formularios.js?v=<?= filemtime(__DIR__ . '/../assets/js/formularios.js') ?>" defer></script>
 </head>
 <body>
 

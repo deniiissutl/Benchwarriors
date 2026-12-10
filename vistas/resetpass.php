@@ -19,14 +19,29 @@ $errores = [];
 $enlaceDev = null;
 $recuperacion = null;
 
+/* Si falla la BD (p. ej. falta la tabla), se explica en vez de dar un error 500 en blanco */
+function errorBdRecuperacion(mysqli_sql_exception $ex): string
+{
+    error_log('Bench Warriors - recuperar contraseña: ' . $ex->getMessage());
+    if ($ex->getCode() === 1146) {   // la tabla no existe
+        return 'Falta la tabla recuperaciones_contrasena en la base de datos: ejecuta database/03_recuperar_contrasena.sql';
+    }
+    return 'Ahora mismo no se puede recuperar la contraseña. Inténtalo en un rato.';
+}
+
 if ($paso === 'nueva') {
-    $recuperacion = buscarRecuperacion($token);
+    try {
+        $recuperacion = buscarRecuperacion($token);
+    } catch (mysqli_sql_exception $ex) {
+        $errores[] = errorBdRecuperacion($ex);
+    }
     if (!$recuperacion) {
         $paso = 'invalido';
     }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $paso !== 'invalido') {
+  try {
     if (!csrfValido()) {
         $errores[] = 'La página ha caducado. Vuelve a intentarlo.';
     } elseif ($paso === 'solicitar') {
@@ -39,7 +54,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $paso !== 'invalido') {
         } elseif (time() - $ultima < ESPERA_ENTRE_PETICIONES) {
             $errores[] = 'Espera unos segundos antes de pedir otro enlace';
         } else {
-            $_SESSION['ultima_recuperacion'] = time();
             $usuario = consultarUna('SELECT id_usuario, nombre, email FROM usuarios WHERE email = ?', [$email]);
 
             if ($usuario) {
@@ -56,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $paso !== 'invalido') {
                 }
             }
             /* Mismo resultado exista o no la cuenta */
+            $_SESSION['ultima_recuperacion'] = time();
             $paso = 'enviado';
         }
     } else {
@@ -80,6 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $paso !== 'invalido') {
             $paso = 'invalido';
         }
     }
+  } catch (mysqli_sql_exception $ex) {
+    $errores[] = errorBdRecuperacion($ex);
+  }
 }
 
 $titulos = [
@@ -100,12 +118,12 @@ $titulos = [
     <title>Bench Warriors - Recuperar contraseña</title>
     <link rel="icon" href="../assets/img/benchie/benchie_saluda.jpeg">
     <script>document.documentElement.classList.add('js');</script>
-    <link rel="stylesheet" href="../assets/css/base.css">
-    <link rel="stylesheet" href="../assets/css/login.css">
-    <link rel="stylesheet" href="../assets/css/componentes.css">
-    <link rel="stylesheet" href="../assets/css/animaciones.css">
-    <script src="../assets/js/app.js" defer></script>
-    <script src="../assets/js/formularios.js" defer></script>
+    <link rel="stylesheet" href="../assets/css/base.css?v=<?= filemtime(__DIR__ . '/../assets/css/base.css') ?>">
+    <link rel="stylesheet" href="../assets/css/login.css?v=<?= filemtime(__DIR__ . '/../assets/css/login.css') ?>">
+    <link rel="stylesheet" href="../assets/css/componentes.css?v=<?= filemtime(__DIR__ . '/../assets/css/componentes.css') ?>">
+    <link rel="stylesheet" href="../assets/css/animaciones.css?v=<?= filemtime(__DIR__ . '/../assets/css/animaciones.css') ?>">
+    <script src="../assets/js/app.js?v=<?= filemtime(__DIR__ . '/../assets/js/app.js') ?>" defer></script>
+    <script src="../assets/js/formularios.js?v=<?= filemtime(__DIR__ . '/../assets/js/formularios.js') ?>" defer></script>
 </head>
 
 <body>
@@ -186,7 +204,7 @@ $titulos = [
 
 <?php else: ?>
             <div class="errores-group" role="alert">
-                <p>Este enlace ha caducado o ya se ha usado.</p>
+                <p><?= e($errores[0] ?? 'Este enlace ha caducado o ya se ha usado.') ?></p>
             </div>
             <p class="login-texto">Por seguridad, cada enlace dura <?= RECUPERACION_MINUTOS ?> minutos y solo vale una vez. Pide uno nuevo y usa el último que te llegue.</p>
 
