@@ -1,5 +1,5 @@
 /* =========================================================
-   FORMULARIOS: login, registro y cambiar contraseña
+   FORMULARIOS: login, registro y recuperar contraseña
    - Validación mientras se escribe (el servidor sigue validando)
    - Botón para ver/ocultar la contraseña
    - Medidor de fuerza de la contraseña nueva
@@ -17,8 +17,8 @@
     /* Con JS validamos nosotros (mensajes propios); sin JS sigue el "required" del navegador */
     form.noValidate = true;
 
-    /* Qué formulario es */
-    const modo = $('rncontrasena') ? 'reset' : ($('email') ? 'registro' : 'login');
+    /* Qué formulario es: data-modo en el <form> (recuperar | nueva) o se deduce */
+    const modo = form.dataset.modo || ($('email') ? 'registro' : 'login');
 
     const emailValido = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()); };
 
@@ -37,13 +37,11 @@
                 return v === $('contrasena').value ? '' : 'Las contraseñas no coinciden';
             }
         },
-        reset: {
-            email: function (v) { return emailValido(v) ? '' : 'Introduce un correo válido'; },
-            contrasena: function (v) { return v ? '' : 'Escribe tu contraseña actual'; },
-            ncontrasena: function (v) {
-                if (v.length < 8) return 'La nueva contraseña debe tener al menos 8 caracteres';
-                return v !== $('contrasena').value ? '' : 'La nueva contraseña no puede ser igual a la actual';
-            },
+        recuperar: {
+            email: function (v) { return emailValido(v) ? '' : 'Introduce un correo válido'; }
+        },
+        nueva: {
+            ncontrasena: function (v) { return v.length >= 8 ? '' : 'La nueva contraseña debe tener al menos 8 caracteres'; },
             rncontrasena: function (v) {
                 if (!v) return 'Repite la nueva contraseña';
                 return v === $('ncontrasena').value ? '' : 'Las contraseñas no coinciden';
@@ -131,7 +129,7 @@
     });
 
     /* ---------- Medidor de fuerza ---------- */
-    const campoFuerza = modo === 'registro' ? $('contrasena') : (modo === 'reset' ? $('ncontrasena') : null);
+    const campoFuerza = modo === 'registro' ? $('contrasena') : (modo === 'nueva' ? $('ncontrasena') : null);
 
     if (campoFuerza) {
         const medidor = document.createElement('div');

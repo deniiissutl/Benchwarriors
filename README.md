@@ -22,6 +22,7 @@ MariaDB/MySQL. Los scripts están en `database/` y se ejecutan en orden:
 | `00_usuario_app.sql` | Crea el usuario `benchwarriors` / `benchwarriors` que usa la app (una sola vez, como root). |
 | `01_esquema.sql` | **Borra** y vuelve a crear la BD `benchwarriors` con todas las tablas. |
 | `02_datos_prueba.sql` | Mete usuarios, recetas, rutas, rutinas, entrenamientos… para probar. |
+| `03_recuperar_contrasena.sql` | Opcional: añade solo la tabla de recuperar contraseña a una BD ya creada (sin borrar datos). |
 
 Con LLXAMP (MariaDB en el puerto 13306):
 
@@ -62,6 +63,33 @@ Cualquier usuario puede subir recetas desde **Recetas → + Subir receta**. Ante
 
 > Si ya tenías la BD creada, vuelve a ejecutar `01_esquema.sql` y `02_datos_prueba.sql` (la tabla `recetas` tiene columnas nuevas).
 
+## ¿Has olvidado tu contraseña?
+
+Desde el login, **¿Has olvidado tu contraseña?** lleva a `vistas/resetpass.php`:
+
+1. Se escribe el correo. Exista o no la cuenta, la respuesta es la misma (no se revela quién está registrado).
+   Si existe, se crea un enlace `resetpass.php?token=…` que **caduca en 30 minutos y solo vale una vez**,
+   y se manda por correo con `mail()`.
+2. Al abrir el enlace se elige la contraseña nueva (mín. 8 caracteres, distinta de la anterior) y se vuelve
+   al login con el aviso "Contraseña cambiada".
+
+Seguridad: en la BD (`recuperaciones_contrasena`) solo se guarda el SHA-256 del token; pedir un enlace
+anula los anteriores; máx. 3 enlaces por cuenta y hora y 30 s entre peticiones; CSRF en los dos formularios;
+al cambiar la contraseña se anulan todos los enlaces de esa cuenta.
+
+**En local no hay servidor de correo**, así que si entras desde `localhost` el enlace también sale en la
+propia página ("Modo local"). En un servidor real, pon en `includes/config.local.php`:
+
+```php
+return [
+    'url_base'           => 'https://tu-dominio.es',   // para que el enlace del correo apunte bien
+    'correo_remitente'   => 'no-responder@tu-dominio.es',
+    'enlace_en_pantalla' => false,
+];
+```
+
+> Si ya tenías la BD creada, ejecuta `03_recuperar_contrasena.sql` (o vuelve a ejecutar `01` y `02`).
+
 ## Estructura
 
 ```
@@ -72,7 +100,7 @@ Benchwarriors/
 │   ├── login.php          → entra con usuario o email
 │   ├── register.php       → crea la cuenta en `usuarios` y entra
 │   ├── logout.php         → cierra la sesión
-│   ├── resetpass.php
+│   ├── resetpass.php      → ¿Has olvidado tu contraseña? (pedir enlace y elegir una nueva)
 │   ├── main.php           → inicio (consejo de Benchie, últimas comidas y entrenamientos)
 │   ├── recetas.php
 │   ├── receta.php         → detalle de una receta (receta.php?id=...), al pulsar "Ver más"
@@ -88,6 +116,7 @@ Benchwarriors/
 │   ├── funciones.php      → e() para escapar HTML, iconos de ejercicios
 │   ├── config.php         → datos de conexión (y config.local.php opcional)
 │   ├── sesion.php         → sesión, login obligatorio, token CSRF y avisos tras redirigir
+│   ├── recuperacion.php   → tokens de recuperación de contraseña y correo con el enlace
 │   ├── recetas.php        → revisión automática de recetas e imagen subida
 │   ├── conexion.php       → bd(), consultar(), consultarUna(), ejecutar() con mysqli
 │   └── datos.php          → consultas que rellenan las variables de las vistas
@@ -153,5 +182,4 @@ y, si el JS falla, la página se ve igualmente.
 
 ## Pendiente
 
-- Conectar el formulario de cambiar contraseña (`resetpass.php`) con la BD.
 - Pasar lo guardado en `localStorage` (rutinas, entrenamientos, perfil) a la base de datos.

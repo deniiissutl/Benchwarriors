@@ -1,45 +1,103 @@
 <?php
+/* ¿HAS OLVIDADO TU CONTRASEÑA?
+   - Sin token: pide el correo y manda un enlace de recuperación.
+   - Con ?token=...: si el enlace vale, deja elegir una contraseña nueva.
+   La lógica está en includes/recuperacion.php */
 
-$email = "";
+require_once __DIR__ . '/../includes/sesion.php';
+require_once __DIR__ . '/../includes/recuperacion.php';
+require_once __DIR__ . '/../includes/funciones.php';
+
+/* Segundos mínimos entre dos peticiones desde la misma sesión */
+const ESPERA_ENTRE_PETICIONES = 30;
+
+$token = (string) ($_POST['token'] ?? $_GET['token'] ?? '');
+$paso = $token !== '' ? 'nueva' : 'solicitar';   // solicitar | enviado | nueva | invalido
+
+$email = '';
 $errores = [];
-$exito = "";
+$enlaceDev = null;
+$recuperacion = null;
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $email = trim($_POST["email"] ?? "");
-    $contrasena = $_POST["contrasena"] ?? "";
-    $ncontrasena = $_POST["ncontrasena"] ?? "";
-    $rncontrasena = $_POST["rncontrasena"] ?? "";
-
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $errores[] = "Correo no válido";
-    }
-    if ($contrasena === $ncontrasena) {
-        $errores[] = "La nueva contraseña no puede coincidir con la actual";
-    }
-    if ($ncontrasena !== $rncontrasena) {
-        $errores[] = "Las contraseñas no coinciden";
-    }
-    if (strlen($ncontrasena) < 8) {
-        $errores[] = "La nueva contraseña debe tener al menos 8 caracteres";
-    }
-
-    if (empty($errores)) {
-        // 1. Conectar a la BD y buscar al usuario por $email
-        // 2. Verificar que $contrasena coincida con el hash guardado usando password_verify($contrasena, $hash_bd)
-        // 3. Si es correcta, encriptar la nueva con password_hash($ncontrasena, PASSWORD_DEFAULT) y hacer el UPDATE
-        $exito = "Contraseña actualizada correctamente.";
+if ($paso === 'nueva') {
+    $recuperacion = buscarRecuperacion($token);
+    if (!$recuperacion) {
+        $paso = 'invalido';
     }
 }
 
-?>
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $paso !== 'invalido') {
+    if (!csrfValido()) {
+        $errores[] = 'La página ha caducado. Vuelve a intentarlo.';
+    } elseif ($paso === 'solicitar') {
+        /* ---------- 1. Pedir el enlace ---------- */
+        $email = trim($_POST['email'] ?? '');
+        $ultima = $_SESSION['ultima_recuperacion'] ?? 0;
 
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errores[] = 'Introduce un correo válido';
+        } elseif (time() - $ultima < ESPERA_ENTRE_PETICIONES) {
+            $errores[] = 'Espera unos segundos antes de pedir otro enlace';
+        } else {
+            $_SESSION['ultima_recuperacion'] = time();
+            $usuario = consultarUna('SELECT id_usuario, nombre, email FROM usuarios WHERE email = ?', [$email]);
+
+            if ($usuario) {
+                $nuevoToken = crearRecuperacion((int) $usuario['id_usuario']);
+                if ($nuevoToken !== null) {
+                    $enlace = enlaceRecuperacion($nuevoToken);
+                    $enviado = enviarCorreoRecuperacion($usuario['email'], $usuario['nombre'], $enlace);
+                    if (!$enviado) {
+                        error_log('Bench Warriors - no se ha podido enviar el correo de recuperación a ' . $usuario['email']);
+                    }
+                    if (enlaceEnPantalla()) {
+                        $enlaceDev = $enlace;
+                    }
+                }
+            }
+            /* Mismo resultado exista o no la cuenta */
+            $paso = 'enviado';
+        }
+    } else {
+        /* ---------- 2. Guardar la contraseña nueva ---------- */
+        $ncontrasena = $_POST['ncontrasena'] ?? '';
+        $rncontrasena = $_POST['rncontrasena'] ?? '';
+
+        if (strlen($ncontrasena) < 8) {
+            $errores[] = 'La nueva contraseña debe tener al menos 8 caracteres';
+        } elseif ($ncontrasena !== $rncontrasena) {
+            $errores[] = 'Las contraseñas no coinciden';
+        } elseif (password_verify($ncontrasena, $recuperacion['password_hash'])) {
+            $errores[] = 'La nueva contraseña no puede ser igual a la anterior';
+        }
+
+        if (empty($errores)) {
+            if (completarRecuperacion($recuperacion, $ncontrasena)) {
+                avisar('Contraseña cambiada. Ya puedes entrar con la nueva.');
+                header('Location: login.php');
+                exit;
+            }
+            $paso = 'invalido';
+        }
+    }
+}
+
+$titulos = [
+    'solicitar' => 'RECUPERAR CONTRASEÑA',
+    'enviado'   => 'REVISA TU CORREO',
+    'nueva'     => 'ELIGE UNA CONTRASEÑA NUEVA',
+    'invalido'  => 'ENLACE NO VÁLIDO',
+];
+?>
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bench Warriors - Cambiar Contraseña</title>
+    <!-- Que el token de la URL no se filtre a otras webs por el Referer -->
+    <meta name="referrer" content="no-referrer">
+    <title>Bench Warriors - Recuperar contraseña</title>
     <link rel="icon" href="../assets/img/benchie/benchie_saluda.jpeg">
     <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../assets/css/base.css">
@@ -58,46 +116,86 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         </div>
 
         <div class="login-card">
-            <h1 class="login-title">CAMBIAR CONTRASEÑA</h1>
+            <h1 class="login-title"><?= e($titulos[$paso]) ?></h1>
 
-            <form method="POST" class="login-form">
+<?php if ($paso === 'solicitar'): ?>
+            <p class="login-texto">Escribe el correo con el que te registraste y te mandaremos un enlace para elegir una contraseña nueva.</p>
+
+            <form method="POST" class="login-form" data-modo="recuperar">
+                <?= campoCsrf() ?>
                 <div class="input-group">
                     <label for="email">Email:</label>
-                    <input type="email" id="email" name="email" value="<?= htmlspecialchars($email) ?>" required>
-                </div>
-
-                <div class="input-group">
-                    <label for="contrasena">Contraseña antigua:</label>
-                    <input type="password" id="contrasena" name="contrasena" required>
-                </div>
-
-                <div class="input-group">
-                    <label for="ncontrasena">Nueva contraseña:</label>
-                    <input type="password" id="ncontrasena" name="ncontrasena" required>
-                </div>
-                
-                <div class="input-group">
-                    <label for="rncontrasena">Repetir nueva contraseña:</label>
-                    <input type="password" id="rncontrasena" name="rncontrasena" required>
+                    <input type="email" id="email" name="email" value="<?= e($email) ?>" autocomplete="email" maxlength="150" required autofocus>
                 </div>
 
                 <?php if (!empty($errores)): ?>
-                    <div class="errores-group">
-                        <p><?= htmlspecialchars($errores[0]) ?></p>
-                    </div>
-        
-                <?php endif; ?>
-
-                <?php if ($exito !== ""): ?>
-                    <div class="exito-group" role="status">
-                        <p><?= htmlspecialchars($exito) ?></p>
+                    <div class="errores-group" role="alert">
+                        <p><?= e($errores[0]) ?></p>
                     </div>
                 <?php endif; ?>
 
                 <div class="button-group">
-                    <button type="submit" class="btn btn-primary">Cambiar contraseña</button>
+                    <button type="submit" class="btn btn-primary">Enviar enlace</button>
                 </div>
             </form>
+
+<?php elseif ($paso === 'enviado'): ?>
+            <div class="exito-group" role="status">
+                <p>Si hay una cuenta con ese correo, te acabamos de enviar un enlace.</p>
+            </div>
+            <p class="login-texto">El enlace caduca en <?= RECUPERACION_MINUTOS ?> minutos y solo sirve una vez. Si no lo ves, mira en la carpeta de spam.</p>
+
+            <?php if ($enlaceDev !== null): ?>
+                <div class="enlace-dev">
+                    <p><strong>Modo local:</strong> como aquí no hay servidor de correo, este es el enlace que se ha enviado:</p>
+                    <a href="<?= e($enlaceDev) ?>"><?= e($enlaceDev) ?></a>
+                </div>
+            <?php endif; ?>
+
+            <a href="resetpass.php" class="forgot-password">¿No te ha llegado? Pedir otro enlace</a>
+
+<?php elseif ($paso === 'nueva'): ?>
+            <p class="login-texto">Cuenta: <strong><?= e($recuperacion['email']) ?></strong></p>
+
+            <form method="POST" action="resetpass.php" class="login-form" data-modo="nueva">
+                <?= campoCsrf() ?>
+                <input type="hidden" name="token" value="<?= e($token) ?>">
+                <!-- Para que el gestor de contraseñas sepa de qué cuenta es -->
+                <input type="email" value="<?= e($recuperacion['email']) ?>" autocomplete="username" hidden>
+
+                <div class="input-group">
+                    <label for="ncontrasena">Nueva contraseña:</label>
+                    <input type="password" id="ncontrasena" name="ncontrasena" autocomplete="new-password" minlength="8" required autofocus>
+                </div>
+
+                <div class="input-group">
+                    <label for="rncontrasena">Repetir nueva contraseña:</label>
+                    <input type="password" id="rncontrasena" name="rncontrasena" autocomplete="new-password" required>
+                </div>
+
+                <?php if (!empty($errores)): ?>
+                    <div class="errores-group" role="alert">
+                        <p><?= e($errores[0]) ?></p>
+                    </div>
+                <?php endif; ?>
+
+                <div class="button-group">
+                    <button type="submit" class="btn btn-primary">Guardar contraseña</button>
+                </div>
+            </form>
+
+<?php else: ?>
+            <div class="errores-group" role="alert">
+                <p>Este enlace ha caducado o ya se ha usado.</p>
+            </div>
+            <p class="login-texto">Por seguridad, cada enlace dura <?= RECUPERACION_MINUTOS ?> minutos y solo vale una vez. Pide uno nuevo y usa el último que te llegue.</p>
+
+            <div class="button-group">
+                <a href="resetpass.php" class="btn btn-primary">Pedir otro enlace</a>
+            </div>
+<?php endif; ?>
+
+            <a href="login.php" class="volver-login">← Volver al login</a>
         </div>
     </div>
 

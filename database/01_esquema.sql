@@ -10,6 +10,7 @@
 --    · ejercicios: + icono  (qué icono pinta la vista de rutinas)
 --    · ON DELETE CASCADE / SET NULL en las claves ajenas.
 --    · amistades: no se puede repetir la misma pareja.
+--    · + recuperaciones_contrasena  (enlaces de "¿Has olvidado tu contraseña?")
 --
 --  Formato de los campos de texto con varias líneas:
 --    recetas.ingredientes → una línea por ingrediente:  Nombre | cantidad
@@ -155,6 +156,17 @@ CREATE TABLE rutas (
     PRIMARY KEY (id_ruta)
 ) ENGINE=InnoDB;
 
+CREATE TABLE recuperaciones_contrasena (
+    id_recuperacion INT AUTO_INCREMENT NOT NULL,
+    id_usuario      INT      NOT NULL,
+    token_hash      CHAR(64) NOT NULL,                          -- SHA-256 del token (el token en claro solo va en el enlace)
+    fecha           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expira          DATETIME NOT NULL,
+    usada           BOOLEAN  NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (id_recuperacion),
+    CONSTRAINT uc_recuperaciones_token UNIQUE (token_hash)
+) ENGINE=InnoDB;
+
 -- ---------- Claves ajenas ----------
 ALTER TABLE amistades ADD CONSTRAINT fk_amistades_id_usuario FOREIGN KEY (id_usuario)
     REFERENCES usuarios (id_usuario) ON DELETE CASCADE;
@@ -190,4 +202,7 @@ ALTER TABLE comidas ADD CONSTRAINT fk_comidas_id_receta FOREIGN KEY (id_receta)
     REFERENCES recetas (id_receta) ON DELETE SET NULL;
 
 ALTER TABLE rutas ADD CONSTRAINT fk_rutas_id_autor FOREIGN KEY (id_autor)
+    REFERENCES usuarios (id_usuario) ON DELETE CASCADE;
+
+ALTER TABLE recuperaciones_contrasena ADD CONSTRAINT fk_recuperaciones_id_usuario FOREIGN KEY (id_usuario)
     REFERENCES usuarios (id_usuario) ON DELETE CASCADE;

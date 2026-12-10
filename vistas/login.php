@@ -10,6 +10,7 @@ if (idUsuarioSesion() !== null) {
 
 $usuario = "";
 $errores = [];
+$aviso = tomarAviso();   // p. ej. "Contraseña cambiada" al volver de resetpass.php
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $usuario = trim($_POST["usuario"] ?? "");
@@ -73,6 +74,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <label for="contrasena">Contraseña:</label>
                     <input type="password" id="contrasena" name="contrasena" autocomplete="current-password" required>
                 </div>
+
+                <?php if ($aviso && empty($errores)): ?>
+                    <div class="exito-group" role="status">
+                        <p><?= htmlspecialchars($aviso['texto']) ?></p>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (!empty($errores)): ?>
                     <div class="errores-group" role="alert">

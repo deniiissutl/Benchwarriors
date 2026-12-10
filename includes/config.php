@@ -18,6 +18,17 @@ $config = [
     'usuario'    => 'benchwarriors',
     'contrasena' => 'benchwarriors',
     'bd'         => 'benchwarriors',
+
+    /* ---- "¿Has olvidado tu contraseña?" (includes/recuperacion.php) ----
+       url_base: dirección pública de la app, para el enlace del correo
+                 (p. ej. 'https://benchwarriors.es'). Si es null se usa la
+                 del navegador, que vale en local pero NO en un servidor real.
+       enlace_en_pantalla: enseña el enlace en la propia página además de
+                 mandarlo por correo, para probar sin servidor de correo.
+                 null = solo si entras desde el mismo ordenador (localhost). */
+    'url_base'           => null,
+    'correo_remitente'   => 'no-responder@benchwarriors.test',
+    'enlace_en_pantalla' => null,
 ];
 
 if (is_file(__DIR__ . '/config.local.php')) {
