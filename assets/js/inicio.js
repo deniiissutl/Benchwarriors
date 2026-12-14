@@ -1,58 +1,39 @@
-/* =========================================================
-   INICIO: pedir otro consejo a Benchie
-   ========================================================= */
+// Inicio: botón para ver otro consejo de Benchie
 
-(function () {
-    'use strict';
+const cajaConsejo = document.querySelector('.consejo');
 
-    const consejo = document.querySelector('.consejo');
-    if (!consejo) return;
+if (cajaConsejo) {
+    const consejos = JSON.parse(cajaConsejo.dataset.consejos);
+    let indiceConsejo = parseInt(cajaConsejo.dataset.indice) || 0;
 
-    let consejos;
-    try {
-        consejos = JSON.parse(consejo.dataset.consejos);
-    } catch (error) {
-        return;
-    }
-    if (!Array.isArray(consejos) || consejos.length < 2) return;
+    const textoConsejo = cajaConsejo.querySelector('.consejo-texto');
+    const benchie = cajaConsejo.querySelector('img');
 
-    let indice = parseInt(consejo.dataset.indice, 10) || 0;
-    const texto = consejo.querySelector('.consejo-texto');
-    const benchie = consejo.querySelector('img');
-
-    const boton = BW.crear('button', 'otro-consejo');
-    boton.type = 'button';
-    boton.innerHTML =
+    const botonConsejo = document.createElement('button');
+    botonConsejo.type = 'button';
+    botonConsejo.className = 'otro-consejo';
+    botonConsejo.innerHTML =
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
         '<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>' +
         '<span>Otro consejo</span>';
-    texto.closest('p').after(boton);
+    textoConsejo.closest('p').after(botonConsejo);
 
     function siguienteConsejo() {
-        indice = (indice + 1) % consejos.length;
+        indiceConsejo = indiceConsejo + 1;
+        if (indiceConsejo >= consejos.length) {
+            indiceConsejo = 0;
+        }
+        textoConsejo.textContent = consejos[indiceConsejo];
 
-        boton.classList.remove('girando');
-        void boton.offsetWidth;
-        boton.classList.add('girando');
-
-        benchie.classList.remove('saltar');
-        void benchie.offsetWidth;
         benchie.classList.add('saltar');
-
-        texto.classList.add('cambiando');
-        setTimeout(function () {
-            texto.textContent = consejos[indice];
-            texto.classList.remove('cambiando');
-        }, BW.reducirMovimiento ? 0 : 250);
     }
 
-    boton.addEventListener('click', siguienteConsejo);
+    botonConsejo.addEventListener('click', siguienteConsejo);
 
-    /* Pulsar a Benchie también cambia el consejo */
     benchie.style.cursor = 'pointer';
     benchie.addEventListener('click', siguienteConsejo);
-    benchie.addEventListener('animationend', function (e) {
-        if (e.animationName === 'bw-saltar') benchie.classList.remove('saltar');
+
+    benchie.addEventListener('animationend', function () {
+        benchie.classList.remove('saltar');
     });
-    boton.addEventListener('transitionend', function () { boton.classList.remove('girando'); });
-})();
+}

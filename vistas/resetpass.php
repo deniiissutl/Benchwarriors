@@ -117,7 +117,6 @@ $titulos = [
     <meta name="referrer" content="no-referrer">
     <title>Bench Warriors - Recuperar contraseña</title>
     <link rel="icon" href="../assets/img/benchie/benchie_saluda.jpeg">
-    <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../assets/css/base.css?v=<?= filemtime(__DIR__ . '/../assets/css/base.css') ?>">
     <link rel="stylesheet" href="../assets/css/login.css?v=<?= filemtime(__DIR__ . '/../assets/css/login.css') ?>">
     <link rel="stylesheet" href="../assets/css/componentes.css?v=<?= filemtime(__DIR__ . '/../assets/css/componentes.css') ?>">

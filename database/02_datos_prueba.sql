@@ -3,7 +3,7 @@
 --  Ejecutar DESPUÉS de 01_esquema.sql (que deja las tablas vacías).
 --
 --  Todos los usuarios tienen la contraseña:  bench1234
---  'admin' es administrador (revisa las recetas que suben los usuarios).
+--  'admin' es administrador (revisa las recetas y rutas que suben los usuarios).
 --  El usuario con id 1 (deniiiss.utl) es el que se usa por defecto
 --  mientras el login no esté conectado.
 --
@@ -177,3 +177,20 @@ INSERT INTO rutas (id_autor, titulo, descripcion, localidad, distancia_km, url_m
 (1, 'Paseo por Utiel',
  'Mi ruta de recuperación por el casco antiguo y el parque. 5 km a ritmo suave.',
  'Utiel', 5.00, 'https://www.google.com/maps/search/?api=1&query=Utiel', '../assets/img/rutas/ruta_mapa.png', NOW() - INTERVAL 10 DAY);
+
+-- Las anteriores ya están aprobadas (las de usuario, por el admin: id 7)
+UPDATE rutas SET
+    estado         = 'aprobada',
+    fecha_revision = fecha_publicacion + INTERVAL 3 HOUR,
+    id_revisor     = IF(id_autor IS NULL, NULL, 7);
+
+-- Para probar la revisión: una pendiente (Lucía) y una rechazada (Koke)
+INSERT INTO rutas (id_autor, titulo, descripcion, localidad, distancia_km, url_maps, imagen, estado, motivo_rechazo, id_revisor, fecha_publicacion, fecha_revision) VALUES
+(5, 'Vuelta a la Albufera en bici',
+ 'Recorrido llano alrededor de la Albufera, ideal para hacer kilómetros sin cuestas. Mejor a primera hora para evitar el calor.',
+ 'Valencia', 22.00, 'https://www.google.com/maps/search/?api=1&query=Albufera+Valencia', NULL,
+ 'pendiente', NULL, NULL, NOW() - INTERVAL 4 HOUR, NULL),
+(4, 'Por la carretera nacional',
+ 'Corro por el arcén de la nacional porque es recto y no hay que pensar, se hace rápido.',
+ 'Requena', 7.00, 'https://www.google.com/maps/search/?api=1&query=N-III+Requena', NULL,
+ 'rechazada', 'Correr por el arcén de una carretera nacional es peligroso: busca un camino o una vía verde.', 7, NOW() - INTERVAL 3 DAY, NOW() - INTERVAL 2 DAY);

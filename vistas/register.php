@@ -71,7 +71,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bench Warriors - Register</title>
     <link rel="icon" href="../assets/img/benchie/benchie_saluda.jpeg">
-    <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../assets/css/base.css?v=<?= filemtime(__DIR__ . '/../assets/css/base.css') ?>">
     <link rel="stylesheet" href="../assets/css/login.css?v=<?= filemtime(__DIR__ . '/../assets/css/login.css') ?>">
     <link rel="stylesheet" href="../assets/css/componentes.css?v=<?= filemtime(__DIR__ . '/../assets/css/componentes.css') ?>">

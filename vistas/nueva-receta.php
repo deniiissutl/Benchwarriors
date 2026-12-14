@@ -16,8 +16,7 @@ $d = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-        /* Si el envío supera post_max_size, PHP vacía $_POST */
+    if (envioDemasiadoGrande()) {
         $errores['general'] = 'El envío es demasiado grande. La imagen no puede pasar de 2 MB.';
     } elseif (!csrfValido()) {
         $errores['general'] = 'La sesión ha caducado. Vuelve a enviar la receta.';
@@ -56,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 [
                     $idUsuario, $d['titulo'], $d['descripcion'], filasATexto($d['ingredientes']), filasATexto($d['pasos']),
                     $d['objetivo'], $d['tiempo'], $d['raciones'], $d['dificultad'],
-                    $d['kcal'], $d['proteinas'], $d['carbohidratos'], $d['grasas'], guardarImagen($imagen),
+                    $d['kcal'], $d['proteinas'], $d['carbohidratos'], $d['grasas'], guardarImagen($imagen, 'recetas'),
                     $estado, $esAdmin ? $idUsuario : null,
                 ]
             );
@@ -75,17 +74,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $titulo = 'Subir receta';
-$estilos = ['receta', 'nueva-receta'];   // receta.css: barra superior con "Volver"
-$scripts = ['nueva-receta'];
+$estilos = ['receta', 'subir'];   // receta.css: barra superior con "Volver"
+$scripts = ['subir'];
 $paginaActiva = 'recetas';
-
-/* Pinta el mensaje de error de un campo, si lo hay */
-function errorCampo(array $errores, string $campo): void
-{
-    if (isset($errores[$campo])) {
-        echo '<p class="campo-error visible" id="error-' . e($campo) . '">' . e($errores[$campo]) . '</p>';
-    }
-}
 
 require __DIR__ . '/../includes/head.php';
 ?>
@@ -121,7 +112,7 @@ require __DIR__ . '/../includes/head.php';
         </div>
 <?php endif; ?>
 
-        <form method="POST" enctype="multipart/form-data" class="form-receta" novalidate>
+        <form method="POST" enctype="multipart/form-data" class="form-subir" novalidate>
             <?= campoCsrf() ?>
             <input type="hidden" name="MAX_FILE_SIZE" value="<?= IMAGEN_MAX_BYTES ?>">
 
@@ -219,7 +210,7 @@ require __DIR__ . '/../includes/head.php';
             <fieldset class="form-bloque">
                 <legend>Ingredientes <span class="opcional">(para todas las raciones)</span></legend>
 
-                <ol class="filas-dinamicas" data-tipo="ingrediente">
+                <ol class="filas-dinamicas" data-tipo="ingrediente" data-max="30">
 <?php foreach ($d['ingredientes'] as [$nombre, $cantidad]): ?>
                     <li class="fila-dinamica">
                         <input type="text" name="ing_nombre[]" value="<?= e($nombre) ?>" maxlength="60" placeholder="Ingrediente" aria-label="Ingrediente">
@@ -236,7 +227,7 @@ require __DIR__ . '/../includes/head.php';
             <fieldset class="form-bloque">
                 <legend>Preparación</legend>
 
-                <ol class="filas-dinamicas filas-pasos" data-tipo="paso">
+                <ol class="filas-dinamicas filas-pasos" data-tipo="paso" data-max="20">
 <?php foreach ($d['pasos'] as [$tituloPaso, $textoPaso]): ?>
                     <li class="fila-dinamica">
                         <div class="paso-campos">

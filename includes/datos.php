@@ -20,7 +20,7 @@ $usuarioActual = consultarUna(
               WHERE a.estado = \'aceptada\' AND ? IN (a.id_usuario, a.id_amigo))   AS amigos,
             (SELECT COUNT(*) FROM entrenamientos e WHERE e.id_usuario = u.id_usuario) AS entrenamientos,
             (SELECT COUNT(*) FROM recetas r WHERE r.id_autor = u.id_usuario AND r.estado = \'aprobada\')
-          + (SELECT COUNT(*) FROM rutas  r WHERE r.id_autor = u.id_usuario)        AS publicaciones
+          + (SELECT COUNT(*) FROM rutas  r WHERE r.id_autor = u.id_usuario AND r.estado = \'aprobada\') AS publicaciones
        FROM usuarios u
       WHERE u.id_usuario = ?',
     [$idUsuario, $idUsuario]
@@ -141,21 +141,29 @@ foreach ($filasRecetas as $r) {
     ];
 }
 
-/* ---------- Rutas de running ---------- */
+/* ---------- Rutas de running ----------
+   Igual que las recetas: las oficiales (id_autor NULL) van rotando como
+   recomendación diaria; de las de usuario solo salen las aprobadas, más
+   los envíos propios en revisión o rechazados ($misEnviosRutas). */
 $filasRutas = consultar(
-    'SELECT r.descripcion, r.imagen, r.url_maps AS maps, r.id_autor, u.nombre_usuario AS usuario
+    'SELECT r.titulo, r.descripcion, r.localidad, r.distancia_km, r.url_maps AS maps, r.id_autor,
+            r.estado, r.motivo_rechazo, u.nombre_usuario AS usuario,
+            COALESCE(r.imagen, \'../assets/img/rutas/ruta_mapa.png\') AS imagen
        FROM rutas r
        LEFT JOIN usuarios u ON u.id_usuario = r.id_autor
-      ORDER BY r.fecha_publicacion DESC'
+      WHERE r.estado = \'aprobada\' OR r.id_autor = ?
+      ORDER BY COALESCE(r.fecha_revision, r.fecha_publicacion) DESC, r.id_ruta DESC',
+    [$idUsuario]
 );
-$rutaDiaria = delDia(array_values(array_filter($filasRutas, fn($r) => $r['id_autor'] === null)))
+$rutaDiaria = delDia(array_values(array_filter($filasRutas, fn($r) => $r['id_autor'] === null && $r['estado'] === 'aprobada')))
     ?? ['descripcion' => 'Todavía no hay rutas recomendadas.', 'imagen' => '../assets/img/rutas/ruta_mapa.png', 'maps' => '#'];
-$rutasUsuario = array_values(array_filter($filasRutas, fn($r) => $r['id_autor'] !== null));
+$rutasUsuario = array_values(array_filter($filasRutas, fn($r) => $r['id_autor'] !== null && $r['estado'] === 'aprobada'));
+$misEnviosRutas = array_values(array_filter($filasRutas, fn($r) => $r['estado'] !== 'aprobada'));
 
 /* ---------- Rutinas ---------- */
 $rutinas = [];
-foreach (consultar('SELECT id_rutina, orden FROM rutinas WHERE id_usuario = ? ORDER BY orden', [$idUsuario]) as $fila) {
-    $rutinas[] = ['dia' => $fila['orden'], 'ejercicios' => iconosRutina($fila['id_rutina'])];
+foreach (consultar('SELECT id_rutina, nombre, orden FROM rutinas WHERE id_usuario = ? ORDER BY orden', [$idUsuario]) as $fila) {
+    $rutinas[] = ['dia' => $fila['orden'], 'nombre' => $fila['nombre'], 'ejercicios' => iconosRutina($fila['id_rutina'])];
 }
 
 /* Ranking por puntos: 'tu' => true marca la fila del usuario actual */

@@ -19,8 +19,6 @@ $scripts = $scripts ?? [];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bench Warriors - <?= e($titulo) ?></title>
     <link rel="icon" href="../assets/img/benchie/benchie_saluda.jpeg">
-    <!-- Marca que hay JS antes de pintar (para las animaciones de entrada) -->
-    <script>document.documentElement.classList.add('js');</script>
     <link rel="stylesheet" href="../assets/css/base.css">
     <link rel="stylesheet" href="../assets/css/app.css">
     <link rel="stylesheet" href="../assets/css/footer.css">

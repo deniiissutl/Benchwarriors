@@ -1,8 +1,7 @@
 /* =========================================================
    ANIMACIONES (todas las páginas)
-   - Entrada y salida de página
-   - Aparición escalonada de elementos al hacer scroll (clase .revelar, la pone app.js)
-   - Efectos hover, pulsación y onda en botones
+   - Entrada de página
+   - Efectos hover y pulsación en botones
    Si el usuario pide menos movimiento en su sistema, se desactivan.
    ========================================================= */
 
@@ -11,43 +10,11 @@
     --ease-suave: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ---------- Entrada / salida de página ---------- */
-
-/* Mientras app.js prepara la página, el contenido espera oculto.
-   Si el JS fallara, se muestra igualmente a los 1,2 s. */
-.js:not(.listo) main,
-.js:not(.listo) .login-wrapper {
-    opacity: 0;
-    animation: bw-mostrar 0s 1.2s forwards;
-}
-
+/* ---------- Entrada de página ---------- */
+/* El contenido aparece subiendo un poco (solo CSS, sin JS) */
 main,
 .login-wrapper {
-    transition: opacity 0.3s var(--ease-suave), transform 0.3s var(--ease-suave);
-}
-
-/* Al pulsar un enlace interno, la página se desvanece antes de cambiar */
-.saliendo main,
-.saliendo .login-wrapper {
-    opacity: 0;
-    transform: translateY(-0.5rem);
-    transition-duration: 0.2s;
-}
-
-/* ---------- Aparición escalonada ---------- */
-/* .js delante para ganar a las transiciones propias de cada elemento */
-.js .revelar {
-    opacity: 0;
-    transform: translateY(1.125rem);
-    transition:
-        opacity 0.6s var(--ease-salida),
-        transform 0.6s var(--ease-salida);
-    transition-delay: var(--retraso, 0ms);
-}
-
-.js .revelar.visible {
-    opacity: 1;
-    transform: none;
+    animation: bw-entrar 0.4s var(--ease-salida) backwards;
 }
 
 /* ---------- Hover y pulsación ---------- */
@@ -81,17 +48,6 @@ main,
 .boton-blanco:active,
 .btn:active {
     transform: scale(0.97);
-}
-
-/* Onda al pulsar (la crea app.js) */
-.onda {
-    position: absolute;
-    border-radius: 50%;
-    background-color: currentColor;
-    opacity: 0.25;
-    transform: scale(0);
-    pointer-events: none;
-    animation: bw-onda 0.6s var(--ease-salida) forwards;
 }
 
 /* Imágenes de recetas y rutas */
@@ -132,7 +88,7 @@ a.fila-gris:hover {
 
 /* Footer */
 .footer-group li a {
-    color: var(--color-morado);         /* color de la onda */
+    color: var(--color-morado);
 }
 
 .footer-group img {
@@ -163,7 +119,7 @@ a.fila-gris:hover {
 }
 
 /* Tu fila del ranking late una vez al aparecer */
-.ranking li.tu.animada {
+.ranking li.tu {
     animation: bw-latido 1.2s 0.6s var(--ease-suave);
 }
 
@@ -187,14 +143,6 @@ a.fila-gris:hover {
 }
 
 /* ---------- Keyframes ---------- */
-@keyframes bw-mostrar {
-    to { opacity: 1; }
-}
-
-@keyframes bw-onda {
-    to { transform: scale(1); opacity: 0; }
-}
-
 @keyframes bw-pop {
     0%   { transform: scale(0.85); }
     60%  { transform: scale(1.06); }
@@ -227,6 +175,10 @@ a.fila-gris:hover {
     100% { transform: translateY(0) rotate(0); }
 }
 
+@keyframes bw-girar {
+    to { transform: rotate(360deg); }
+}
+
 @keyframes bw-fundido {
     from { opacity: 0; }
     to   { opacity: 1; }
@@ -235,10 +187,6 @@ a.fila-gris:hover {
 @keyframes bw-entrar {
     from { opacity: 0; transform: translateY(0.75rem); }
     to   { opacity: 1; transform: none; }
-}
-
-@keyframes bw-girar {
-    to { transform: rotate(360deg); }
 }
 
 /* ---------- Menos movimiento ---------- */
@@ -251,10 +199,5 @@ a.fila-gris:hover {
         transition-duration: 0.01ms !important;
         transition-delay: 0ms !important;
         scroll-behavior: auto !important;
-    }
-
-    .js .revelar {
-        opacity: 1;
-        transform: none;
     }
 }

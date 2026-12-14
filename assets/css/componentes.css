@@ -25,10 +25,6 @@ html:has(dialog[open]) {
     animation: bw-fundido 0.25s ease both;
 }
 
-.modal.cerrando::backdrop {
-    animation: bw-fundido 0.2s ease reverse both;
-}
-
 .modal-caja {
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
@@ -40,10 +36,6 @@ html:has(dialog[open]) {
 
 .modal[open] .modal-caja {
     animation: bw-modal-entra 0.4s var(--ease-salida) both;
-}
-
-.modal.cerrando .modal-caja {
-    animation: bw-modal-sale 0.2s ease both;
 }
 
 .modal-cabecera {
@@ -100,10 +92,6 @@ html:has(dialog[open]) {
 @keyframes bw-modal-entra {
     from { opacity: 0; transform: translateY(1.5rem) scale(0.96); }
     to   { opacity: 1; transform: none; }
-}
-
-@keyframes bw-modal-sale {
-    to { opacity: 0; transform: translateY(0.75rem) scale(0.97); }
 }
 
 /* ---------- Toast (aviso flotante) ---------- */
@@ -384,15 +372,6 @@ html:has(dialog[open]) {
     text-align: center;
 }
 
-.cambio {
-    animation: bw-resaltar 0.7s ease;
-}
-
-@keyframes bw-resaltar {
-    0%   { color: var(--color-morado); background-color: var(--color-morado-claro); }
-    100% { background-color: transparent; }
-}
-
 /* Ingredientes tachados y pasos hechos */
 .receta-ingredientes tbody tr {
     cursor: pointer;
@@ -473,22 +452,6 @@ button.paso-numero:hover {
     transform: scale(0.95);
 }
 
-.otro-consejo svg {
-    transition: transform 0.5s var(--ease-salida);
-}
-
-.otro-consejo.girando svg {
-    transform: rotate(360deg);
-}
-
-.consejo-texto {
-    transition: opacity 0.25s ease;
-}
-
-.consejo-texto.cambiando {
-    opacity: 0;
-}
-
 .consejo img.saltar {
     animation: bw-saltar 0.7s var(--ease-salida);
 }
@@ -510,10 +473,6 @@ button.paso-numero:hover {
     background-size: cover;
     background-position: center;
     transition: transform 0.4s var(--ease-salida);
-}
-
-.editar-avatar-preview.nueva {
-    animation: bw-pop 0.5s var(--ease-salida);
 }
 
 .editar-avatar label {
@@ -574,11 +533,6 @@ button.paso-numero:hover {
 }
 
 /* ---------- Rutinas ---------- */
-.iconos-ejercicio.recien-editada li {
-    animation: bw-pop 0.45s var(--ease-salida) both;
-    animation-delay: calc(var(--i, 0) * 60ms);
-}
-
 /* Último entrenamiento hecho: marca morada a la izquierda */
 .rutina.ultima {
     border-left: 4px solid var(--color-morado);

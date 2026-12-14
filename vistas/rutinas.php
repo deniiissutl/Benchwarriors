@@ -2,9 +2,11 @@
 require_once __DIR__ . '/../includes/datos.php';
 
 $titulo = 'Rutinas';
-$estilos = ['rutinas'];
+$estilos = ['rutinas', 'subir'];   // subir.css: aviso y botón de añadir
 $scripts = ['rutinas'];
 $paginaActiva = 'rutinas';
+
+$aviso = tomarAviso();
 
 /* Pinta una lista de ranking (amigos o general) */
 function pintarRanking(array $ranking)
@@ -29,14 +31,26 @@ require __DIR__ . '/../includes/head.php';
 
         <h1 class="titulo-pagina">Rutinas diarias:</h1>
 
+<?php if ($aviso): ?>
+        <p class="aviso aviso-<?= e($aviso['tipo']) ?>" role="status"><?= e($aviso['texto']) ?></p>
+<?php endif; ?>
+
+        <div class="recetas-acciones">
+            <a href="nueva-rutina.php" class="boton-morado">+ AÑADIR RUTINA</a>
+        </div>
+
         <div class="rutinas-layout">
             <!-- TUS RUTINAS -->
             <section class="col-rutinas">
                 <h2 class="titulo-seccion">Tus rutinas</h2>
 
+<?php if (!$rutinas): ?>
+                <p class="form-ayuda">Todavía no tienes rutinas. ¡Añade la primera!</p>
+<?php endif; ?>
+
                 <ul class="lista-rutinas">
 <?php foreach ($rutinas as $rutina): ?>
-                    <li class="rutina" data-dia="<?= e($rutina['dia']) ?>">
+                    <li class="rutina" data-dia="<?= e($rutina['dia']) ?>" data-nombre="<?= e($rutina['nombre']) ?>" title="<?= e($rutina['nombre']) ?>">
                         <span class="dia">DÍA <?= e($rutina['dia']) ?>:</span>
                         <?php pintarIconosEjercicio($rutina['ejercicios']); ?>
                         <button type="button" class="boton-morado boton-iniciar">INICIAR</button>

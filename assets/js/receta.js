@@ -1,152 +1,183 @@
-/* =========================================================
-   RECETA (detalle)
-   - Cambiar las raciones recalcula las cantidades
-   - Pulsar un ingrediente lo tacha (ya lo tienes)
-   - Pulsar el número de un paso lo marca como hecho
-   ========================================================= */
+// Receta: cambiar raciones, tachar ingredientes y marcar pasos
 
-(function () {
-    'use strict';
+const seccionIngredientes = document.querySelector('.receta-ingredientes');
 
-    const seccion = document.querySelector('.receta-ingredientes');
-    if (!seccion) return;
+const FRACCIONES = { '¼': 0.25, '½': 0.5, '¾': 0.75 };
 
-    const racionesBase = parseInt(seccion.dataset.raciones, 10) || 1;
+const PLURALES = {
+    'unidad': 'unidades',
+    'lata': 'latas',
+    'diente': 'dientes',
+    'cda.': 'cdas.',
+    'cdta.': 'cdtas.'
+};
+
+function leerCantidad(texto) {
+    const partes = texto.trim().split(' ');
+    const primero = partes[0];
+
+    let numero;
+    if (FRACCIONES[primero]) {
+        numero = FRACCIONES[primero];
+    } else {
+        numero = parseFloat(primero.replace(',', '.'));
+    }
+
+    if (isNaN(numero)) {
+        return null;
+    }
+    return { numero: numero, unidad: partes.slice(1).join(' ') };
+}
+
+function escribirCantidad(numero, unidad) {
+    if (unidad === 'g' || unidad === 'ml') {
+        let redondeado = Math.round(numero);
+        if (numero >= 10) {
+            redondeado = Math.round(numero / 5) * 5;
+        }
+        if (redondeado < 1) {
+            redondeado = 1;
+        }
+        return redondeado + ' ' + unidad;
+    }
+
+    let cuartos = Math.round(numero * 4) / 4;
+    if (cuartos < 0.25) {
+        cuartos = 0.25;
+    }
+    const entero = Math.floor(cuartos);
+    const resto = cuartos - entero;
+
+    let texto = '';
+    if (entero > 0) texto = String(entero);
+    if (resto === 0.25) texto += '¼';
+    if (resto === 0.5) texto += '½';
+    if (resto === 0.75) texto += '¾';
+
+    for (const singular in PLURALES) {
+        if (cuartos > 1 && unidad === singular) {
+            unidad = PLURALES[singular];
+        } else if (cuartos <= 1 && unidad === PLURALES[singular]) {
+            unidad = singular;
+        }
+    }
+
+    return texto + ' ' + unidad;
+}
+
+function prepararRaciones() {
+    const racionesBase = parseInt(seccionIngredientes.dataset.raciones) || 1;
     let raciones = racionesBase;
 
-    /* ---------- Leer y escribir cantidades ---------- */
-    const FRACCIONES = { '½': 0.5, '¼': 0.25, '¾': 0.75 };
-
-    /* "300 g" → {n: 300, unidad: 'g'}  ·  "½ unidad" → {n: 0.5, unidad: 'unidad'}  ·  "Al gusto" → null */
-    function leerCantidad(texto) {
-        const m = texto.trim().match(/^(\d+(?:[.,]\d+)?)?\s*([½¼¾])?\s*(.*)$/);
-        if (!m || (!m[1] && !m[2])) return null;
-        let n = m[1] ? parseFloat(m[1].replace(',', '.')) : 0;
-        if (m[2]) n += FRACCIONES[m[2]];
-        return { n: n, unidad: m[3] };
+    const celdas = seccionIngredientes.querySelectorAll('tbody td');
+    const originales = [];
+    for (const celda of celdas) {
+        originales.push(leerCantidad(celda.textContent));
     }
 
-    function escribirCantidad(n, unidad) {
-        /* Gramos y mililitros: redondeo a 5 */
-        if (/^(g|ml)$/i.test(unidad)) {
-            const redondeado = n >= 10 ? Math.round(n / 5) * 5 : Math.round(n);
-            return Math.max(redondeado, 1) + ' ' + unidad;
-        }
+    const subtitulo = seccionIngredientes.querySelector('.receta-sub');
+    subtitulo.innerHTML =
+        'Cantidades para ' +
+        '<span class="stepper">' +
+            '<button type="button" class="menos" aria-label="Quitar una ración">−</button>' +
+            '<output aria-live="polite"></output>' +
+            '<button type="button" class="mas" aria-label="Añadir una ración">+</button>' +
+        '</span>' +
+        '<span class="personas"></span>';
 
-        /* Lo demás: redondeo a cuartos y uso ½, ¼, ¾ */
-        const cuartos = Math.max(Math.round(n * 4) / 4, 0.25);
-        const entero = Math.floor(cuartos);
-        const resto = cuartos - entero;
-        const fraccion = resto === 0.25 ? '¼' : resto === 0.5 ? '½' : resto === 0.75 ? '¾' : '';
-        const numero = (entero ? String(entero) : '') + fraccion;
-
-        let u = unidad;
-        if (cuartos > 1) {
-            u = u.replace(/^unidad$/, 'unidades').replace(/^cda\.$/, 'cdas.').replace(/^cdta\.$/, 'cdtas.');
-        } else {
-            u = u.replace(/^unidades$/, 'unidad').replace(/^cdas\.$/, 'cda.').replace(/^cdtas\.$/, 'cdta.');
-        }
-        return numero + ' ' + u;
-    }
-
-    /* Guardamos la cantidad original de cada ingrediente */
-    const celdas = Array.from(seccion.querySelectorAll('tbody td')).map(function (td) {
-        return { td: td, base: leerCantidad(td.textContent) };
-    });
+    const botonMenos = subtitulo.querySelector('.menos');
+    const botonMas = subtitulo.querySelector('.mas');
 
     function actualizar() {
-        const factor = raciones / racionesBase;
-        celdas.forEach(function (celda) {
-            if (!celda.base) return;
-            const nuevo = escribirCantidad(celda.base.n * factor, celda.base.unidad);
-            if (celda.td.textContent !== nuevo) {
-                celda.td.textContent = nuevo;
-                celda.td.classList.remove('cambio');
-                void celda.td.offsetWidth;
-                celda.td.classList.add('cambio');
+        for (let i = 0; i < celdas.length; i++) {
+            if (originales[i]) {
+                const nueva = originales[i].numero * raciones / racionesBase;
+                celdas[i].textContent = escribirCantidad(nueva, originales[i].unidad);
             }
-        });
+        }
 
-        const personas = raciones === 1 ? 'persona' : 'personas';
-        salida.textContent = raciones;
-        etiqueta.textContent = ' ' + personas;
-        menos.disabled = raciones <= 1;
-        mas.disabled = raciones >= 12;
+        let personas = 'personas';
+        if (raciones === 1) {
+            personas = 'persona';
+        }
+        subtitulo.querySelector('output').textContent = raciones;
+        subtitulo.querySelector('.personas').textContent = ' ' + personas;
 
         const dato = document.querySelector('.dato-raciones');
         if (dato) {
             dato.textContent = raciones + ' ' + personas;
-            dato.classList.remove('cambio');
-            void dato.offsetWidth;
-            dato.classList.add('cambio');
         }
+
+        botonMenos.disabled = raciones <= 1;
+        botonMas.disabled = raciones >= 12;
     }
 
-    /* ---------- Control de raciones ---------- */
-    const subtitulo = seccion.querySelector('.receta-sub');
-    subtitulo.textContent = 'Cantidades para ';
+    botonMenos.addEventListener('click', function () {
+        raciones = raciones - 1;
+        actualizar();
+    });
+    botonMas.addEventListener('click', function () {
+        raciones = raciones + 1;
+        actualizar();
+    });
 
-    const stepper = BW.crear('span', 'stepper');
-    const menos = BW.crear('button', '', '−');
-    menos.type = 'button';
-    menos.setAttribute('aria-label', 'Quitar una ración');
-    const salida = BW.crear('output', '', raciones);
-    salida.setAttribute('aria-live', 'polite');
-    const mas = BW.crear('button', '', '+');
-    mas.type = 'button';
-    mas.setAttribute('aria-label', 'Añadir una ración');
-    stepper.append(menos, salida, mas);
-
-    const etiqueta = BW.crear('span');
-    subtitulo.append(stepper, etiqueta);
-
-    menos.addEventListener('click', function () { if (raciones > 1) { raciones--; actualizar(); } });
-    mas.addEventListener('click', function () { if (raciones < 12) { raciones++; actualizar(); } });
     actualizar();
+}
 
-    /* Las animaciones iniciales no deben resaltar nada */
-    document.querySelectorAll('.cambio').forEach(function (el) { el.classList.remove('cambio'); });
-    seccion.addEventListener('animationend', function (e) { e.target.classList.remove('cambio'); });
-
-    /* ---------- Tachar ingredientes ---------- */
-    seccion.querySelectorAll('tbody tr').forEach(function (fila) {
+function prepararIngredientes() {
+    for (const fila of seccionIngredientes.querySelectorAll('tbody tr')) {
         fila.tabIndex = 0;
         fila.title = 'Marcar como preparado';
 
-        const alternar = function () {
+        fila.addEventListener('click', function () {
             fila.classList.toggle('tachado');
-        };
-        fila.addEventListener('click', alternar);
-        fila.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                alternar();
+        });
+        fila.addEventListener('keydown', function (evento) {
+            if (evento.key === 'Enter') {
+                fila.classList.toggle('tachado');
             }
         });
-    });
+    }
 
-    const nota = BW.crear('p', 'receta-ayuda', 'Toca un ingrediente para tacharlo y el número de un paso para marcarlo como hecho.');
-    seccion.appendChild(nota);
+    const ayuda = document.createElement('p');
+    ayuda.className = 'receta-ayuda';
+    ayuda.textContent = 'Toca un ingrediente para tacharlo y el número de un paso para marcarlo como hecho.';
+    seccionIngredientes.appendChild(ayuda);
+}
 
-    /* ---------- Marcar pasos como hechos ---------- */
-    const pasos = Array.from(document.querySelectorAll('.receta-pasos li'));
+function prepararPasos() {
+    const pasos = document.querySelectorAll('.receta-pasos li');
 
-    pasos.forEach(function (paso, i) {
-        const numero = paso.querySelector('.paso-numero');
-        const boton = BW.crear('button', 'paso-numero', String(i + 1));
+    for (let i = 0; i < pasos.length; i++) {
+        const paso = pasos[i];
+        const numero = String(i + 1);
+
+        const boton = document.createElement('button');
         boton.type = 'button';
-        boton.setAttribute('aria-pressed', 'false');
-        boton.setAttribute('aria-label', 'Marcar el paso ' + (i + 1) + ' como hecho');
-        numero.replaceWith(boton);
+        boton.className = 'paso-numero';
+        boton.textContent = numero;
+        boton.setAttribute('aria-label', 'Marcar el paso ' + numero + ' como hecho');
+        paso.querySelector('.paso-numero').replaceWith(boton);
 
         boton.addEventListener('click', function () {
-            const hecho = paso.classList.toggle('hecho');
-            boton.textContent = hecho ? '✓' : String(i + 1);
-            boton.setAttribute('aria-pressed', hecho ? 'true' : 'false');
+            paso.classList.toggle('hecho');
 
-            if (hecho && pasos.every(function (p) { return p.classList.contains('hecho'); })) {
-                BW.toast('¡Receta terminada! Que aproveche');
+            if (paso.classList.contains('hecho')) {
+                boton.textContent = '✓';
+            } else {
+                boton.textContent = numero;
+            }
+
+            const hechos = document.querySelectorAll('.receta-pasos li.hecho').length;
+            if (paso.classList.contains('hecho') && hechos === pasos.length) {
+                mostrarAviso('¡Receta terminada! Que aproveche');
             }
         });
-    });
-})();
+    }
+}
+
+if (seccionIngredientes) {
+    prepararRaciones();
+    prepararIngredientes();
+    prepararPasos();
+}

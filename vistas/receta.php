@@ -6,7 +6,7 @@ $id = $_GET['id'] ?? '';
 $receta = $recetas[$id] ?? null;
 
 $titulo = $receta ? $receta['titulo'] : 'Receta no encontrada';
-$estilos = ['receta', 'nueva-receta'];   // nueva-receta.css: avisos de estado
+$estilos = ['receta', 'subir'];   // subir.css: avisos de estado
 $scripts = ['receta'];
 $paginaActiva = 'recetas';
 

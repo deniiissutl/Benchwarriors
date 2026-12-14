@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../includes/datos.php';
 
 $titulo = 'Recetas';
-$estilos = ['nueva-receta'];
+$estilos = ['subir'];
 $paginaActiva = 'recetas';
 
 /* Separamos la recomendación diaria, las recetas de usuario (aprobadas)

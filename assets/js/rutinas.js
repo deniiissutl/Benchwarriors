@@ -1,239 +1,201 @@
-/* =========================================================
-   RUTINAS
-   - INICIAR: cronómetro, lista de ejercicios para ir marcando,
-     barra de progreso y descanso de 60 s
-   - EDITAR: elegir los ejercicios de cada día (se guarda en el navegador)
-   ========================================================= */
+// Rutinas: entrenar con cronómetro y descanso, y editar los ejercicios de cada día
 
-(function () {
-    'use strict';
+const DESCANSO_SEGUNDOS = 60;
 
-    const DESCANSO_SEGUNDOS = 60;
+function formatoTiempo(segundos) {
+    const minutos = Math.floor(segundos / 60);
+    const resto = segundos % 60;
+    return String(minutos).padStart(2, '0') + ':' + String(resto).padStart(2, '0');
+}
 
-    function formatoTiempo(segundos) {
-        const m = Math.floor(segundos / 60);
-        const s = segundos % 60;
-        return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+function htmlCasilla(clave, marcada) {
+    const ejercicio = EJERCICIOS[clave];
+    let checked = '';
+    if (marcada) {
+        checked = ' checked';
+    }
+    return '<li><label>' +
+               '<input type="checkbox" value="' + clave + '"' + checked + '>' +
+               '<img src="' + RUTA_ICONOS + ejercicio.icono + '" alt="" width="26" height="26">' +
+               '<span>' + ejercicio.nombre + '</span>' +
+           '</label></li>';
+}
+
+function iniciarEntreno(fila) {
+    const dia = fila.dataset.dia;
+    const ejercicios = ejerciciosDelDia(fila);
+
+    let casillas = '';
+    for (const clave of ejercicios) {
+        casillas += htmlCasilla(clave, false);
     }
 
-    function crearCasilla(clave, marcada) {
-        const ejercicio = BW.ejercicios[clave];
-        const li = BW.crear('li');
-        const label = BW.crear('label');
-        const input = BW.crear('input');
-        input.type = 'checkbox';
-        input.value = clave;
-        input.checked = !!marcada;
-        const img = BW.crear('img');
-        img.src = BW.rutaIconos + ejercicio.icono;
-        img.alt = '';
-        img.width = 26;
-        img.height = 26;
-        label.append(input, img, BW.crear('span', '', ejercicio.nombre));
-        li.appendChild(label);
-        return li;
-    }
+    const modal = abrirModal('Día ' + dia + ': ' + fila.dataset.nombre,
+        '<div class="crono">' +
+            '<span class="crono-tiempo">00:00</span>' +
+            '<span class="crono-etiqueta">Tiempo total</span>' +
+        '</div>' +
+        '<div class="progreso"><div class="progreso-barra"></div></div>' +
+        '<p class="progreso-texto"></p>' +
+        '<ul class="lista-check">' + casillas + '</ul>' +
+        '<div class="descanso" hidden>' +
+            '<div class="anillo"><span></span></div>' +
+            '<p>Descansa y respira, la siguiente serie empieza enseguida.</p>' +
+        '</div>' +
+        '<div class="modal-acciones">' +
+            '<button type="button" class="boton-blanco accion-pausa">PAUSAR</button>' +
+            '<button type="button" class="boton-blanco accion-descanso">DESCANSO ' + DESCANSO_SEGUNDOS + ' s</button>' +
+            '<button type="button" class="boton-morado accion-terminar">TERMINAR</button>' +
+        '</div>'
+    );
+    modal.querySelector('.modal-cuerpo').classList.add('entreno');
 
-    /* ---------------------------------------------------------
-       INICIAR ENTRENAMIENTO
-       --------------------------------------------------------- */
-    function iniciar(fila) {
-        const dia = fila.dataset.dia;
-        const ejercicios = BW.ejerciciosDelDia(fila);
+    const crono = modal.querySelector('.crono');
+    const tiempo = modal.querySelector('.crono-tiempo');
+    const lista = modal.querySelector('.lista-check');
+    const barra = modal.querySelector('.progreso-barra');
+    const textoProgreso = modal.querySelector('.progreso-texto');
+    const descanso = modal.querySelector('.descanso');
+    const anillo = modal.querySelector('.anillo');
+    const botonPausa = modal.querySelector('.accion-pausa');
+    const botonDescanso = modal.querySelector('.accion-descanso');
 
-        BW.modal('Día ' + dia + ': entrenamiento', function (cuerpo, modal) {
-            cuerpo.classList.add('entreno');
-            cuerpo.innerHTML =
-                '<div class="crono">' +
-                    '<span class="crono-tiempo">00:00</span>' +
-                    '<span class="crono-etiqueta">Tiempo total</span>' +
-                '</div>' +
-                '<div class="progreso" role="progressbar" aria-valuemin="0" aria-valuemax="' + ejercicios.length + '" aria-valuenow="0">' +
-                    '<div class="progreso-barra"></div>' +
-                '</div>' +
-                '<p class="progreso-texto"></p>' +
-                '<ul class="lista-check"></ul>' +
-                '<div class="descanso" hidden>' +
-                    '<div class="anillo"><span></span></div>' +
-                    '<p>Descansa y respira, la siguiente serie empieza enseguida.</p>' +
-                '</div>' +
-                '<div class="modal-acciones">' +
-                    '<button type="button" class="boton-blanco accion-pausa">PAUSAR</button>' +
-                    '<button type="button" class="boton-blanco accion-descanso">DESCANSO ' + DESCANSO_SEGUNDOS + ' s</button>' +
-                    '<button type="button" class="boton-morado accion-terminar">TERMINAR</button>' +
-                '</div>';
+    let segundos = 0;
+    let pausado = false;
 
-            const crono = cuerpo.querySelector('.crono');
-            const tiempo = cuerpo.querySelector('.crono-tiempo');
-            const lista = cuerpo.querySelector('.lista-check');
-            const progreso = cuerpo.querySelector('.progreso');
-            const barra = cuerpo.querySelector('.progreso-barra');
-            const textoProgreso = cuerpo.querySelector('.progreso-texto');
-            const descanso = cuerpo.querySelector('.descanso');
-            const anillo = descanso.querySelector('.anillo');
-            const textoAnillo = anillo.querySelector('span');
-            const botonPausa = cuerpo.querySelector('.accion-pausa');
-            const botonDescanso = cuerpo.querySelector('.accion-descanso');
+    const intervaloCrono = setInterval(function () {
+        if (!pausado) {
+            segundos++;
+            tiempo.textContent = formatoTiempo(segundos);
+        }
+    }, 1000);
 
-            ejercicios.forEach(function (clave) { lista.appendChild(crearCasilla(clave, false)); });
-
-            /* --- Cronómetro (cuenta el tiempo real, aunque la pestaña se duerma) --- */
-            let acumulado = 0;
-            let inicio = Date.now();
-            let pausado = false;
-
-            const segundosTotales = function () {
-                return Math.floor((acumulado + (pausado ? 0 : Date.now() - inicio)) / 1000);
-            };
-
-            const intervalo = setInterval(function () {
-                tiempo.textContent = formatoTiempo(segundosTotales());
-            }, 250);
-
-            botonPausa.addEventListener('click', function () {
-                if (pausado) {
-                    inicio = Date.now();
-                } else {
-                    acumulado += Date.now() - inicio;
-                }
-                pausado = !pausado;
-                crono.classList.toggle('pausado', pausado);
-                botonPausa.textContent = pausado ? 'SEGUIR' : 'PAUSAR';
-            });
-
-            /* --- Progreso --- */
-            function actualizarProgreso() {
-                const hechos = lista.querySelectorAll('input:checked').length;
-                barra.style.width = (hechos / ejercicios.length * 100) + '%';
-                progreso.setAttribute('aria-valuenow', hechos);
-                textoProgreso.textContent = hechos + ' de ' + ejercicios.length + ' ejercicios';
-                if (hechos === ejercicios.length) {
-                    BW.toast('¡Todos los ejercicios hechos! Ya puedes terminar');
-                }
-            }
-            lista.addEventListener('change', actualizarProgreso);
-            actualizarProgreso();
-
-            /* --- Descanso con cuenta atrás --- */
-            let intervaloDescanso = null;
-
-            function pararDescanso() {
-                clearInterval(intervaloDescanso);
-                intervaloDescanso = null;
-                descanso.hidden = true;
-                botonDescanso.textContent = 'DESCANSO ' + DESCANSO_SEGUNDOS + ' s';
-            }
-
-            botonDescanso.addEventListener('click', function () {
-                if (intervaloDescanso) {
-                    pararDescanso();
-                    return;
-                }
-                const fin = Date.now() + DESCANSO_SEGUNDOS * 1000;
-                descanso.hidden = false;
-                botonDescanso.textContent = 'SALTAR DESCANSO';
-
-                const tic = function () {
-                    const quedan = Math.max(0, Math.ceil((fin - Date.now()) / 1000));
-                    textoAnillo.textContent = quedan;
-                    anillo.style.setProperty('--p', quedan / DESCANSO_SEGUNDOS);
-                    if (quedan === 0) {
-                        pararDescanso();
-                        if (navigator.vibrate) navigator.vibrate(200);
-                        BW.toast('¡Descanso terminado, a por la siguiente serie!');
-                    }
-                };
-                tic();
-                intervaloDescanso = setInterval(tic, 250);
-            });
-
-            /* --- Terminar --- */
-            cuerpo.querySelector('.accion-terminar').addEventListener('click', function () {
-                const segundos = segundosTotales();
-                const hechos = lista.querySelectorAll('input:checked').length;
-                BW.guardar('ultimo_entreno', {
-                    dia: dia,
-                    segundos: segundos,
-                    ejercicios: hechos,
-                    fecha: new Date().toISOString()
-                });
-                modal.cerrar();
-                BW.toast('Día ' + dia + ' completado en ' + formatoTiempo(segundos) + ' (' + hechos + '/' + ejercicios.length + ' ejercicios)');
-            });
-
-            modal.alCerrar(function () {
-                clearInterval(intervalo);
-                clearInterval(intervaloDescanso);
-            });
-        });
-    }
-
-    /* ---------------------------------------------------------
-       EDITAR RUTINA
-       --------------------------------------------------------- */
-    function editar(fila) {
-        const dia = fila.dataset.dia;
-        const actuales = BW.ejerciciosDelDia(fila);
-
-        BW.modal('Editar día ' + dia, function (cuerpo, modal) {
-            cuerpo.appendChild(BW.crear('p', 'modal-texto', 'Elige los ejercicios que haces este día.'));
-
-            const lista = BW.crear('ul', 'lista-check');
-            Object.keys(BW.ejercicios).forEach(function (clave) {
-                lista.appendChild(crearCasilla(clave, actuales.indexOf(clave) !== -1));
-            });
-            cuerpo.appendChild(lista);
-
-            const acciones = BW.crear('div', 'modal-acciones');
-            const cancelar = BW.crear('button', 'boton-blanco', 'CANCELAR');
-            cancelar.type = 'button';
-            const guardar = BW.crear('button', 'boton-morado', 'GUARDAR');
-            guardar.type = 'button';
-            acciones.append(cancelar, guardar);
-            cuerpo.appendChild(acciones);
-
-            cancelar.addEventListener('click', modal.cerrar);
-
-            guardar.addEventListener('click', function () {
-                const elegidos = Array.from(lista.querySelectorAll('input:checked')).map(function (i) { return i.value; });
-                if (!elegidos.length) {
-                    BW.toast('Elige al menos un ejercicio', 'error');
-                    return;
-                }
-                BW.guardar('rutina_' + dia, elegidos);
-
-                const iconos = fila.querySelector('.iconos-ejercicio');
-                BW.pintarEjercicios(iconos, elegidos);
-                iconos.classList.remove('recien-editada');
-                void iconos.offsetWidth;
-                iconos.classList.add('recien-editada');
-
-                modal.cerrar();
-                BW.toast('Rutina del día ' + dia + ' guardada');
-            });
-        });
-    }
-
-    /* ---------------------------------------------------------
-       Eventos (delegados en la lista)
-       --------------------------------------------------------- */
-    const listaRutinas = document.querySelector('.lista-rutinas');
-    if (!listaRutinas) return;
-
-    listaRutinas.addEventListener('click', function (e) {
-        const fila = e.target.closest('.rutina');
-        if (!fila) return;
-        if (e.target.closest('.boton-iniciar')) iniciar(fila);
-        if (e.target.closest('.boton-editar')) editar(fila);
+    botonPausa.addEventListener('click', function () {
+        pausado = !pausado;
+        if (pausado) {
+            botonPausa.textContent = 'SEGUIR';
+            crono.classList.add('pausado');
+        } else {
+            botonPausa.textContent = 'PAUSAR';
+            crono.classList.remove('pausado');
+        }
     });
 
-    /* Aviso del último entrenamiento guardado */
-    const ultimo = BW.leer('ultimo_entreno');
-    if (ultimo && ultimo.dia) {
-        const fila = listaRutinas.querySelector('.rutina[data-dia="' + ultimo.dia + '"]');
-        if (fila) {
-            fila.classList.add('ultima');
-            fila.title = 'Último entrenamiento: ' + formatoTiempo(ultimo.segundos);
+    function actualizarProgreso() {
+        const hechos = lista.querySelectorAll('input:checked').length;
+        barra.style.width = (hechos / ejercicios.length * 100) + '%';
+        textoProgreso.textContent = hechos + ' de ' + ejercicios.length + ' ejercicios';
+        if (hechos === ejercicios.length) {
+            mostrarAviso('¡Todos los ejercicios hechos! Ya puedes terminar');
         }
     }
-})();
+    lista.addEventListener('change', actualizarProgreso);
+    actualizarProgreso();
+
+    let intervaloDescanso = null;
+    let quedan = 0;
+
+    function pararDescanso() {
+        clearInterval(intervaloDescanso);
+        intervaloDescanso = null;
+        descanso.hidden = true;
+        botonDescanso.textContent = 'DESCANSO ' + DESCANSO_SEGUNDOS + ' s';
+    }
+
+    function pintarDescanso() {
+        anillo.querySelector('span').textContent = quedan;
+        anillo.style.setProperty('--p', quedan / DESCANSO_SEGUNDOS);
+    }
+
+    botonDescanso.addEventListener('click', function () {
+        if (intervaloDescanso) {
+            pararDescanso();
+            return;
+        }
+
+        quedan = DESCANSO_SEGUNDOS;
+        descanso.hidden = false;
+        botonDescanso.textContent = 'SALTAR DESCANSO';
+        pintarDescanso();
+
+        intervaloDescanso = setInterval(function () {
+            quedan--;
+            pintarDescanso();
+            if (quedan === 0) {
+                pararDescanso();
+                mostrarAviso('¡Descanso terminado, a por la siguiente serie!');
+            }
+        }, 1000);
+    });
+
+    modal.querySelector('.accion-terminar').addEventListener('click', function () {
+        const hechos = lista.querySelectorAll('input:checked').length;
+        guardar('ultimo_entreno', { dia: dia, segundos: segundos, ejercicios: hechos });
+        modal.close();
+        mostrarAviso('Día ' + dia + ' completado en ' + formatoTiempo(segundos) +
+                     ' (' + hechos + '/' + ejercicios.length + ' ejercicios)');
+    });
+
+    modal.addEventListener('close', function () {
+        clearInterval(intervaloCrono);
+        clearInterval(intervaloDescanso);
+    });
+}
+
+function editarRutina(fila) {
+    const dia = fila.dataset.dia;
+    const actuales = ejerciciosDelDia(fila);
+
+    let casillas = '';
+    for (const clave in EJERCICIOS) {
+        casillas += htmlCasilla(clave, actuales.includes(clave));
+    }
+
+    const modal = abrirModal('Editar día ' + dia,
+        '<p class="modal-texto">Elige los ejercicios que haces este día.</p>' +
+        '<ul class="lista-check">' + casillas + '</ul>' +
+        '<div class="modal-acciones">' +
+            '<button type="button" class="boton-blanco accion-cancelar">CANCELAR</button>' +
+            '<button type="button" class="boton-morado accion-guardar">GUARDAR</button>' +
+        '</div>'
+    );
+
+    modal.querySelector('.accion-cancelar').addEventListener('click', function () {
+        modal.close();
+    });
+
+    modal.querySelector('.accion-guardar').addEventListener('click', function () {
+        const elegidos = [];
+        for (const casilla of modal.querySelectorAll('.lista-check input:checked')) {
+            elegidos.push(casilla.value);
+        }
+
+        if (elegidos.length === 0) {
+            mostrarAviso('Elige al menos un ejercicio', 'error');
+            return;
+        }
+
+        guardar('rutina_' + dia, elegidos);
+        pintarEjercicios(fila.querySelector('.iconos-ejercicio'), elegidos);
+        modal.close();
+        mostrarAviso('Rutina del día ' + dia + ' guardada');
+    });
+}
+
+for (const fila of document.querySelectorAll('.rutina')) {
+    fila.querySelector('.boton-iniciar').addEventListener('click', function () {
+        iniciarEntreno(fila);
+    });
+    fila.querySelector('.boton-editar').addEventListener('click', function () {
+        editarRutina(fila);
+    });
+}
+
+const ultimoEntreno = leer('ultimo_entreno');
+if (ultimoEntreno) {
+    const filaUltima = document.querySelector('.rutina[data-dia="' + ultimoEntreno.dia + '"]');
+    if (filaUltima) {
+        filaUltima.classList.add('ultima');
+        filaUltima.title = 'Último entrenamiento: ' + formatoTiempo(ultimoEntreno.segundos);
+    }
+}

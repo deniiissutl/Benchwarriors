@@ -5,8 +5,8 @@
 --  Cambios respecto al export de QuickDBD:
 --    · CREATE DATABASE + InnoDB + utf8mb4 (tildes, ñ y emojis).
 --    · recetas: + tiempo_min, raciones, dificultad, pasos  (los usa receta.php)
---    · recetas: + estado, motivo_rechazo, id_revisor, fecha_publicacion, fecha_revision
---      (revisión de las recetas que suben los usuarios)
+--    · recetas y rutas: + estado, motivo_rechazo, id_revisor, fecha_publicacion, fecha_revision
+--      (revisión de las recetas y rutas que suben los usuarios)
 --    · ejercicios: + icono  (qué icono pinta la vista de rutinas)
 --    · ON DELETE CASCADE / SET NULL en las claves ajenas.
 --    · amistades: no se puede repetir la misma pareja.
@@ -152,8 +152,14 @@ CREATE TABLE rutas (
     distancia_km       DECIMAL(5,2) NOT NULL,
     url_maps           VARCHAR(500) NOT NULL,
     imagen             VARCHAR(255) NULL,
-    fecha_publicacion  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_ruta)
+    -- Revisión: igual que las recetas
+    estado             VARCHAR(10)  NOT NULL DEFAULT 'pendiente',  -- pendiente | aprobada | rechazada
+    motivo_rechazo     VARCHAR(255) NULL,
+    id_revisor         INT          NULL,
+    fecha_publicacion  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- cuando se envió
+    fecha_revision     DATETIME     NULL,
+    PRIMARY KEY (id_ruta),
+    INDEX idx_rutas_estado (estado, fecha_revision)
 ) ENGINE=InnoDB;
 
 CREATE TABLE recuperaciones_contrasena (
@@ -203,6 +209,8 @@ ALTER TABLE comidas ADD CONSTRAINT fk_comidas_id_receta FOREIGN KEY (id_receta)
 
 ALTER TABLE rutas ADD CONSTRAINT fk_rutas_id_autor FOREIGN KEY (id_autor)
     REFERENCES usuarios (id_usuario) ON DELETE CASCADE;
+ALTER TABLE rutas ADD CONSTRAINT fk_rutas_id_revisor FOREIGN KEY (id_revisor)
+    REFERENCES usuarios (id_usuario) ON DELETE SET NULL;
 
 ALTER TABLE recuperaciones_contrasena ADD CONSTRAINT fk_recuperaciones_id_usuario FOREIGN KEY (id_usuario)
     REFERENCES usuarios (id_usuario) ON DELETE CASCADE;

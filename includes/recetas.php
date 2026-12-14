@@ -1,5 +1,6 @@
 <?php
-/* RECETAS DE USUARIO: revisión automática e imagen
+/* RECETAS DE USUARIO: revisión automática
+   (las funciones comunes y la imagen están en validacion.php)
    Una receta pasa dos filtros antes de salir en el feed:
      1. Revisión automática (este archivo): datos completos, con sentido
         y sin spam. Si falla, ni se guarda.
@@ -12,81 +13,7 @@ const RECETA_DIFICULTADES = ['Fácil', 'Media', 'Difícil'];
 const RECETA_MAX_PENDIENTES = 3;          // recetas en revisión a la vez por usuario
 const RECETA_PUNTOS_APROBADA = 50;        // puntos de ranking al aprobar una receta
 
-/* Palabras que no pueden aparecer (se comparan como palabra completa, sin tildes) */
-const RECETA_PALABRAS_PROHIBIDAS = [
-    'mierda', 'puta', 'puto', 'gilipollas', 'cabron', 'subnormal', 'imbecil',
-    'polla', 'coño', 'joder', 'follar', 'zorra', 'maricon', 'retrasado',
-];
-
-const IMAGEN_MAX_BYTES = 2 * 1024 * 1024;  // igual que upload_max_filesize
-const IMAGEN_ANCHO_FINAL = 1200;           // se reduce a este ancho como mucho
-const CARPETA_IMAGENES = __DIR__ . '/../uploads/recetas';
-
-/* Limpia un texto de una línea: sin saltos ni "|" (son los separadores
-   con los que se guardan ingredientes y pasos) y sin espacios repetidos. */
-function limpiarLinea($texto): string
-{
-    $texto = is_string($texto) ? $texto : '';
-    $texto = str_replace(['|', "\r", "\n", "\t"], ' ', $texto);
-    return trim(preg_replace('/\s+/u', ' ', $texto));
-}
-
-function largo(string $texto): int
-{
-    return mb_strlen($texto, 'UTF-8');
-}
-
-/* Devuelve el motivo si un texto parece spam o basura, o '' si está bien */
-function textoSospechoso(string $texto): string
-{
-    if ($texto === '') {
-        return '';
-    }
-    if (preg_match('~(https?://|www\.|\b[\w-]+\.(com|es|net|org|io|ly|me)\b)~iu', $texto)) {
-        return 'no se permiten enlaces';
-    }
-    if (preg_match('/(.)\1{4,}/u', $texto)) {
-        return 'tiene caracteres repetidos';
-    }
-    if (!preg_match('/\p{L}{2,}/u', $texto)) {
-        return 'tiene que tener palabras';
-    }
-    $letras = preg_replace('/[^\p{L}]/u', '', $texto);
-    if (largo($letras) >= 12 && largo(preg_replace('/[^\p{Lu}]/u', '', $letras)) / largo($letras) > 0.7) {
-        return 'no escribas todo en mayúsculas';
-    }
-    $sinTildes = strtr(mb_strtolower($texto, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u']);
-    foreach (RECETA_PALABRAS_PROHIBIDAS as $palabra) {
-        if (preg_match('/(?<!\p{L})' . preg_quote($palabra, '/') . 's?(?!\p{L})/u', $sinTildes)) {
-            return 'contiene lenguaje no permitido';
-        }
-    }
-    return '';
-}
-
-/* Número entero dentro de un rango, o null */
-function enteroEntre($valor, int $min, int $max): ?int
-{
-    $n = filter_var($valor, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => $max]]);
-    return $n === false ? null : $n;
-}
-
-/* Recoge las filas de dos listas paralelas (nombre[] + cantidad[]),
-   saltando las que están vacías del todo. */
-function filasFormulario($columnaA, $columnaB): array
-{
-    $a = is_array($columnaA) ? array_values($columnaA) : [];
-    $b = is_array($columnaB) ? array_values($columnaB) : [];
-    $filas = [];
-    for ($i = 0, $n = max(count($a), count($b)); $i < $n; $i++) {
-        $x = limpiarLinea($a[$i] ?? '');
-        $y = limpiarLinea($b[$i] ?? '');
-        if ($x !== '' || $y !== '') {
-            $filas[] = [$x, $y];
-        }
-    }
-    return $filas;
-}
+require_once __DIR__ . '/validacion.php';
 
 /* ---------- 1. Revisión automática ----------
    Devuelve [$datos, $errores]. $datos tiene la receta lista para guardar
@@ -97,7 +24,7 @@ function revisarReceta(array $post): array
 
     $d = [
         'titulo'        => limpiarLinea($post['titulo'] ?? ''),
-        'descripcion'   => trim(preg_replace('/[ \t]+/u', ' ', str_replace("\r", '', (string) ($post['descripcion'] ?? '')))),
+        'descripcion'   => limpiarTexto($post['descripcion'] ?? ''),
         'objetivo'      => (string) ($post['objetivo'] ?? ''),
         'dificultad'    => (string) ($post['dificultad'] ?? ''),
         'tiempo'        => $post['tiempo'] ?? '',
@@ -196,77 +123,4 @@ function revisarReceta(array $post): array
     }
 
     return [$d, $errores];
-}
-
-/* Convierte las filas a texto para la BD: una línea por fila, "A | B" */
-function filasATexto(array $filas): string
-{
-    return implode("\n", array_map(fn($f) => $f[0] . ' | ' . $f[1], $filas));
-}
-
-/* ---------- Imagen ----------
-   comprobarImagen() solo valida (se llama antes de guardar nada).
-   guardarImagen() la vuelve a dibujar con GD como JPEG: así se quitan los
-   metadatos y cualquier cosa rara que viniera escondida en el archivo. */
-function comprobarImagen(?array $archivo): string
-{
-    if (!$archivo || ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-        return '';                                   // la imagen es opcional
-    }
-    if (in_array($archivo['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $archivo['size'] > IMAGEN_MAX_BYTES) {
-        return 'La imagen no puede pasar de 2 MB';
-    }
-    if ($archivo['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($archivo['tmp_name'])) {
-        return 'No se ha podido subir la imagen, inténtalo de nuevo';
-    }
-
-    $info = @getimagesize($archivo['tmp_name']);
-    $tipo = (new finfo(FILEINFO_MIME_TYPE))->file($archivo['tmp_name']);
-    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)
-        || !in_array($tipo, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-        return 'La imagen tiene que ser JPG, PNG o WEBP';
-    }
-    [$ancho, $alto] = $info;
-    if ($ancho < 400 || $alto < 250) {
-        return 'La imagen es muy pequeña: mínimo 400 × 250 píxeles';
-    }
-    if ($ancho * $alto > 16_000_000) {
-        return 'La imagen tiene demasiados píxeles (máximo 16 megapíxeles)';
-    }
-    return '';
-}
-
-/* Devuelve la ruta para guardar en la BD, o null si no se subió imagen */
-function guardarImagen(?array $archivo): ?string
-{
-    if (!$archivo || $archivo['error'] === UPLOAD_ERR_NO_FILE) {
-        return null;
-    }
-
-    $origen = match (getimagesize($archivo['tmp_name'])[2]) {
-        IMAGETYPE_JPEG => imagecreatefromjpeg($archivo['tmp_name']),
-        IMAGETYPE_PNG  => imagecreatefrompng($archivo['tmp_name']),
-        IMAGETYPE_WEBP => imagecreatefromwebp($archivo['tmp_name']),
-    };
-
-    $ancho = imagesx($origen);
-    $alto = imagesy($origen);
-    $nuevoAncho = min($ancho, IMAGEN_ANCHO_FINAL);
-    $nuevoAlto = (int) round($alto * $nuevoAncho / $ancho);
-
-    /* Fondo blanco por si el PNG tiene transparencias */
-    $destino = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
-    imagefill($destino, 0, 0, imagecolorallocate($destino, 255, 255, 255));
-    imagecopyresampled($destino, $origen, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
-
-    if (!is_dir(CARPETA_IMAGENES)) {
-        mkdir(CARPETA_IMAGENES, 0775, true);
-    }
-    $nombre = bin2hex(random_bytes(16)) . '.jpg';      // nombre aleatorio, nunca el del usuario
-    imagejpeg($destino, CARPETA_IMAGENES . '/' . $nombre, 82);
-
-    imagedestroy($origen);
-    imagedestroy($destino);
-
-    return '../uploads/recetas/' . $nombre;
 }
